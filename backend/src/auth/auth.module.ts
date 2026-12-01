@@ -17,7 +17,8 @@ import { SessionService } from './session/session.service.js';
 import { createSmsSender, SMS_SENDER } from './sms/sms-sender.js';
 
 // Student registration (UC-1), sign-in and sessions (FR-25).
-// Other modules import AuthModule to protect routes with SessionGuard, RolesGuard and @Roles.
+// Other modules import AuthModule to protect routes with SessionGuard, RolesGuard and @Roles,
+// and to reuse the students and audit_log repositories.
 @Module({
   imports: [
     // loadJwtSecret throws without JWT_SECRET, so the app does not start without it.
@@ -39,6 +40,6 @@ import { createSmsSender, SMS_SENDER } from './sms/sms-sender.js';
     { provide: SMS_SENDER, useFactory: () => createSmsSender() },
     { provide: CLOCK, useValue: systemClock },
   ],
-  exports: [SessionService, SessionGuard, RolesGuard],
+  exports: [SessionService, SessionGuard, RolesGuard, StudentRepository, AuditLogRepository],
 })
 export class AuthModule {}

@@ -356,7 +356,7 @@ The backend follows a layered structure: **controller** (HTTP, validation) → *
 | `/v/:token` | Public verification | Public |
 | any other | 404 | Public |
 
-The browser calls the API only under the **`/api`** prefix on its own origin (for example `/api/auth/me`). The NestJS server itself puts every route under `/api` (`setGlobalPrefix` in `backend/src/app.setup.ts`, also used by the e2e tests). In development the Vite proxy forwards `/api/*` unchanged to `http://localhost:3000`. In production one server is the single origin: it serves the API under `/api`, the built frontend from `dist/` as static files, and `index.html` for any other `GET` path, so React Router opens `/me`, `/login` and `/v/:token` after a reload; an unknown `/api/...` path still gets the JSON 404. The `SameSite=Strict` session cookie works in both cases. Deployment steps: [deployment.md](deployment.md). API payload types live in `backend/src/auth/auth.types.ts` and `backend/src/awards/awards.types.ts` (files without imports) and are shared by both sides.
+The browser calls the API only under the **`/api`** prefix on its own origin (for example `/api/auth/me`). The NestJS server itself puts every route under `/api` (`setGlobalPrefix` in `backend/src/app.setup.ts`, also used by the e2e tests). In development the Vite proxy forwards `/api/*` unchanged to `http://localhost:3000`. In production one server is the single origin: it serves the API under `/api`, the built frontend from `dist/` as static files, and `index.html` for any other `GET` path, so React Router opens `/me`, `/login` and `/v/:token` after a reload; an unknown `/api/...` path still gets the JSON 404. The `SameSite=Strict` session cookie works in both cases. Deployment steps: [deployment.md](deployment.md). API payload types live in `backend/src/auth/auth.types.ts`, `backend/src/awards/awards.types.ts` and `backend/src/organization-awards/organization-awards.types.ts` (files without imports) and are shared by both sides.
 
 **Registration and sign-in pages (UC-1, FR-25).**
 - `/register` has fields IIN, last name, first name, middle name (optional), phone, password and a required checkbox "consent to personal data processing". The client joins the names into `fullName` = "Last First Middle" (the middle name only when given). The consent checkbox is checked only in the browser and is not sent to the server. The client checks format only (IIN is 12 digits, phone has 10 or 11 digits, password at least 8 characters); the IIN checksum and phone rules are checked by the server (422).
@@ -380,8 +380,10 @@ The server serves every path below under the global prefix **`/api`** (for examp
 | GET | `/auth/me` | Current user: `{ userId, role, locale, studentId, organization }`, no IIN or phone | 200 | 401 |
 | POST | `/organizations` | Submit organization request | 201 | 409, 422 |
 | PATCH | `/admin/organizations/:id` | Approve, reject, suspend | 200 | 403, 404 |
-| POST | `/events` | Create event | 201 | 403, 422 |
-| POST | `/events/:id/awards` | Add award | 201 | 403, 409, 422 |
+| POST | `/events` | Create event; returns `OrganizationEvent` | 201 | 401, 403, 422 |
+| GET | `/events` | Own events; returns `{ events: OrganizationEvent[] }` | 200 | 401, 403 |
+| POST | `/events/:id/awards` | Add award; returns `OrganizationAward` | 201 | 401, 403, 404, 409, 422 |
+| GET | `/awards` | Own awards; returns `{ awards: OrganizationAward[] }` | 200 | 401, 403 |
 | PATCH | `/awards/:id` | Edit own award | 200 | 403, 409 |
 | POST | `/change-requests` | Request global change | 201 | 403, 409 |
 | PATCH | `/admin/change-requests/:id` | Approve / reject | 200 | 403, 422 |
@@ -393,6 +395,20 @@ The server serves every path below under the global prefix **`/api`** (for examp
 | GET | `/v/:token` | Public verification data | 200 | 404, 410, 429 |
 
 **Student awards (FR-12).** `GET /me/awards` uses `SessionGuard` + `RolesGuard` with `@Roles('student')`: no session gives 401 `UNAUTHORIZED`, an organization or admin gets 403 `FORBIDDEN`. The answer is `{ awards: [...] }` with every award of the signed-in student, `active`, `corrected` and `revoked`. Each item has `id`, `type` (`diploma` / `certificate`), `place` (or `null`), `documentNumber`, `status`, `revokeReason`, `event { title, subject, date (YYYY-MM-DD), level }` and `organization { name, status }`. `revokeReason` is the reason of the latest approved `revoke` change request; it is `null` for awards that are not revoked or have no such request. Order: event date, newest first; awards of the same date by creation time, newest first. The answer never contains IIN, phone, full name, the student id, hashes or encrypted fields.
+
+**Organization events and awards (UC-2, FR-2 – FR-4, FR-21).** `/events`, `/events/:id/awards` and `/awards` use `SessionGuard` + `RolesGuard` with `@Roles('organization')`: no session gives 401, a student or admin gets 403 `FORBIDDEN`. Every request, reads included, also checks that the user's organization is `verified`; otherwise 403 `ORGANIZATION_NOT_VERIFIED`.
+- `POST /events` body: `title` (1–255), `date` (`YYYY-MM-DD`), `level` (`school` / `district` / `regional` / `national` / `international`), `subject` (1–100). `OrganizationEvent` is `{ id, title, date, level, subject }`. `GET /events` lists the organization's events, newest date first.
+- `POST /events/:id/awards` body: `iin` (format and checksum as in UC-1), `fullName` (1–255), `phone` (Kazakhstan mobile), `type` (`diploma` / `certificate`), `place` (positive integer, `null` or absent), `documentNumber` (1–100). The system looks the student up by IIN hash. With no record it creates an `unclaimed` one (IIN and phone encrypted, plus HMAC hashes) that the student claims at registration (UC-1). With a record whose normalized full name or phone differs, it answers 409. The award is saved as `active`, and audit entries (`event`, `student`, `award`, without IIN, phone or name) plus one `ai_jobs` row are written in the same transaction. `:id` must be a UUID (otherwise 422); an unknown event or another organization's event gives 404 `NOT_FOUND`.
+- `OrganizationAward` is `{ id, type, place, documentNumber, status, participantName, event { id, title, date }, createdAt }`. `participantName` is the full name the organization entered. It never contains IIN, phone, the student id or hashes. `GET /awards` lists all of the organization's awards, newest first.
+- UC-2 A5 (a warning for a future event date) is not implemented yet. Such awards are still queued for AI review.
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `ORGANIZATION_NOT_VERIFIED` | The organization's status is not `verified` (FR-2) |
+| 404 | `NOT_FOUND` | Unknown event, or an event of another organization |
+| 409 | `AWARD_EXISTS` | The document number already exists in this organization (UC-2 A2) |
+| 409 | `PARTICIPANT_DATA_MISMATCH` | The IIN is known, but the full name or phone differs (UC-2 A4); one text for both cases |
+| 422 | `VALIDATION_ERROR` | Invalid IIN, phone, date or a missing field (UC-2 A3) |
 
 Every error uses one body format: `{ "error": { "code": "...", "message": "..." } }`.
 

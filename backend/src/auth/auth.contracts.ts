@@ -26,13 +26,14 @@ export type {
 // One place for both sides: the server validates with these schemas,
 // the typed API client will reuse the same types.
 
-const iin = z
+// IIN and phone rules, reused by the award form (UC-2).
+export const iinSchema = z
   .string()
   .max(32)
   .transform(normalizeIin)
   .refine(isValidIin, { message: 'Invalid IIN' });
 
-const phone = z
+export const phoneSchema = z
   .string()
   .max(32)
   .transform((value, ctx) => {
@@ -45,9 +46,9 @@ const phone = z
   });
 
 export const registerStudentSchema = z.object({
-  iin,
+  iin: iinSchema,
   fullName: z.string().trim().min(1).max(255),
-  phone,
+  phone: phoneSchema,
   password: z.string().min(8).max(128),
   locale: z.enum(['kk', 'ru']).default('ru'),
 });
@@ -65,7 +66,7 @@ export const resendOtpSchema = z.object({
 const loginPassword = z.string().min(1).max(128);
 
 export const loginSchema = z.union([
-  z.object({ phone, password: loginPassword }),
+  z.object({ phone: phoneSchema, password: loginPassword }),
   z.object({
     login: z.string().trim().toLowerCase().max(255).pipe(z.email()),
     password: loginPassword,

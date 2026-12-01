@@ -4,6 +4,15 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import type { DbClient } from '../../prisma/transaction-runner.js';
 import type { LoginAccount } from './user.repository.js';
 
+/** A student record an organization creates in UC-2, before the student has an account. */
+export interface NewUnclaimedStudent {
+  iinHash: string;
+  iinEncrypted: Uint8Array<ArrayBuffer>;
+  phoneHash: string;
+  phoneEncrypted: Uint8Array<ArrayBuffer>;
+  fullName: string;
+}
+
 export interface NewClaimedStudent {
   userId: string;
   iinHash: string;
@@ -56,5 +65,9 @@ export class StudentRepository {
 
   createClaimed(data: NewClaimedStudent, db: DbClient = this.prisma): Promise<Student> {
     return db.student.create({ data: { ...data, status: 'claimed' } });
+  }
+
+  createUnclaimed(data: NewUnclaimedStudent, db: DbClient = this.prisma): Promise<Student> {
+    return db.student.create({ data: { ...data, status: 'unclaimed' } });
   }
 }

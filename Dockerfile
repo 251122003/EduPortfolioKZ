@@ -16,6 +16,7 @@ COPY src ./src
 # The frontend reuses the API payload types from the backend.
 COPY backend/src/auth/auth.types.ts ./backend/src/auth/auth.types.ts
 COPY backend/src/awards/awards.types.ts ./backend/src/awards/awards.types.ts
+COPY backend/src/organization-awards/organization-awards.types.ts ./backend/src/organization-awards/organization-awards.types.ts
 RUN npm run build
 
 # 2. Backend: generate the Prisma Client and compile NestJS into /app/backend/dist.

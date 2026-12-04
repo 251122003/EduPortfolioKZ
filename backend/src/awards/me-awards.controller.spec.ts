@@ -9,14 +9,10 @@ describe('MeAwardsController', () => {
   const studentAwards = {
     listForUser: vi.fn().mockResolvedValue({ awards: [] }),
   };
-  const controller = new MeAwardsController(
-    studentAwards as unknown as StudentAwardsService,
-  );
+  const controller = new MeAwardsController(studentAwards as unknown as StudentAwardsService);
 
   it('lists the awards of the signed-in user', async () => {
-    await expect(
-      controller.awards({ userId: 'user-1', role: 'student' }),
-    ).resolves.toEqual({
+    await expect(controller.awards({ userId: 'user-1', role: 'student' })).resolves.toEqual({
       awards: [],
     });
     expect(studentAwards.listForUser).toHaveBeenCalledWith('user-1');
@@ -27,8 +23,6 @@ describe('MeAwardsController', () => {
       SessionGuard,
       RolesGuard,
     ]);
-    expect(Reflect.getMetadata(ROLES_KEY, MeAwardsController)).toEqual([
-      'student',
-    ]);
+    expect(Reflect.getMetadata(ROLES_KEY, MeAwardsController)).toEqual(['student']);
   });
 });

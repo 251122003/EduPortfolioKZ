@@ -2,8 +2,7 @@
 // No imports on purpose: the browser code imports this file with `import type`,
 // so it must not pull in zod, Prisma or node-only modules.
 
-export type EventLevelName =
-  'school' | 'district' | 'regional' | 'national' | 'international';
+export type EventLevelName = 'school' | 'district' | 'regional' | 'national' | 'international';
 export type AwardTypeName = 'diploma' | 'certificate';
 export type AwardStatusName = 'active' | 'corrected' | 'revoked';
 

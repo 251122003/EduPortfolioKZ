@@ -51,7 +51,12 @@ export class IdentityCrypto {
     const iv = randomBytes(IV_LENGTH);
     const cipher = createCipheriv('aes-256-gcm', this.encryptionKey, iv);
     const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-    const packed = Buffer.concat([Buffer.from([FORMAT_VERSION]), iv, cipher.getAuthTag(), ciphertext]);
+    const packed = Buffer.concat([
+      Buffer.from([FORMAT_VERSION]),
+      iv,
+      cipher.getAuthTag(),
+      ciphertext,
+    ]);
     return new Uint8Array(packed);
   }
 

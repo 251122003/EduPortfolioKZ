@@ -4,10 +4,7 @@ import type { AuditLogRepository } from '../auth/repositories/audit-log.reposito
 import type { StudentRepository } from '../auth/repositories/student.repository.js';
 import { IdentityCrypto } from '../common/identity/identity-crypto.js';
 import type { Student } from '../generated/prisma/client.js';
-import type {
-  DbClient,
-  TransactionRunner,
-} from '../prisma/transaction-runner.js';
+import type { DbClient, TransactionRunner } from '../prisma/transaction-runner.js';
 import type { CreateAwardInput } from './organization-awards.contracts.js';
 import type {
   OrganizationAwardRow,
@@ -15,10 +12,7 @@ import type {
 } from './organization-awards.repository.js';
 import { OrganizationAwardsService } from './organization-awards.service.js';
 
-const crypto = new IdentityCrypto(
-  randomBytes(32).toString('hex'),
-  randomBytes(32).toString('hex'),
-);
+const crypto = new IdentityCrypto(randomBytes(32).toString('hex'), randomBytes(32).toString('hex'));
 const db = {} as DbClient;
 
 // Synthetic data: the IIN has a valid check digit but belongs to nobody.
@@ -63,9 +57,7 @@ function existingStudent(overrides: Partial<Student> = {}): Student {
   };
 }
 
-async function errorCode(
-  promise: Promise<unknown>,
-): Promise<{ status: number; code: unknown }> {
+async function errorCode(promise: Promise<unknown>): Promise<{ status: number; code: unknown }> {
   const error = await promise.then(
     () => {
       throw new Error('Expected the call to fail');
@@ -128,9 +120,7 @@ describe('OrganizationAwardsService', () => {
           status: 403,
           code: 'ORGANIZATION_NOT_VERIFIED',
         });
-        await expect(
-          errorCode(service.createAward('user-1', 'event-1', input)),
-        ).resolves.toEqual({
+        await expect(errorCode(service.createAward('user-1', 'event-1', input))).resolves.toEqual({
           status: 403,
           code: 'ORGANIZATION_NOT_VERIFIED',
         });
@@ -241,16 +231,11 @@ describe('OrganizationAwardsService', () => {
       const award = await service.createAward('user-1', 'event-1', input);
 
       expect(award.id).toBe('award-1');
-      const data = students.createUnclaimed.mock.calls[0][0] as Record<
-        string,
-        unknown
-      >;
+      const data = students.createUnclaimed.mock.calls[0][0] as Record<string, unknown>;
       expect(data.iinHash).toBe(crypto.hash('iin', input.iin));
       expect(data.phoneHash).toBe(crypto.hash('phone', input.phone));
       expect(crypto.decrypt(data.iinEncrypted as Uint8Array)).toBe(input.iin);
-      expect(crypto.decrypt(data.phoneEncrypted as Uint8Array)).toBe(
-        input.phone,
-      );
+      expect(crypto.decrypt(data.phoneEncrypted as Uint8Array)).toBe(input.phone);
       expect(repository.createAward).toHaveBeenCalledWith(
         {
           organizationId: 'org-1',
@@ -284,42 +269,29 @@ describe('OrganizationAwardsService', () => {
     it.each([
       ['name', { fullName: 'Другой Человек' }],
       ['phone', { phoneHash: crypto.hash('phone', '+77019999999') }],
-    ])(
-      'answers 409 PARTICIPANT_DATA_MISMATCH when the %s differs',
-      async (_, overrides) => {
-        students.findByIinHash.mockResolvedValue(existingStudent(overrides));
-        await expect(
-          errorCode(service.createAward('user-1', 'event-1', input)),
-        ).resolves.toEqual({
-          status: 409,
-          code: 'PARTICIPANT_DATA_MISMATCH',
-        });
-        expect(repository.createAward).not.toHaveBeenCalled();
-        expect(audit.record).not.toHaveBeenCalled();
-      },
-    );
+    ])('answers 409 PARTICIPANT_DATA_MISMATCH when the %s differs', async (_, overrides) => {
+      students.findByIinHash.mockResolvedValue(existingStudent(overrides));
+      await expect(errorCode(service.createAward('user-1', 'event-1', input))).resolves.toEqual({
+        status: 409,
+        code: 'PARTICIPANT_DATA_MISMATCH',
+      });
+      expect(repository.createAward).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
 
     it('answers 404 for an event of another organization', async () => {
       repository.findOwnEvent.mockResolvedValue(null);
-      await expect(
-        errorCode(service.createAward('user-1', 'event-x', input)),
-      ).resolves.toEqual({
+      await expect(errorCode(service.createAward('user-1', 'event-x', input))).resolves.toEqual({
         status: 404,
         code: 'NOT_FOUND',
       });
-      expect(repository.findOwnEvent).toHaveBeenCalledWith(
-        'org-1',
-        'event-x',
-        db,
-      );
+      expect(repository.findOwnEvent).toHaveBeenCalledWith('org-1', 'event-x', db);
       expect(students.findByIinHash).not.toHaveBeenCalled();
     });
 
     it('answers 409 AWARD_EXISTS for a document number already used in the organization', async () => {
       repository.documentNumberExists.mockResolvedValue(true);
-      await expect(
-        errorCode(service.createAward('user-1', 'event-1', input)),
-      ).resolves.toEqual({
+      await expect(errorCode(service.createAward('user-1', 'event-1', input))).resolves.toEqual({
         status: 409,
         code: 'AWARD_EXISTS',
       });
@@ -328,9 +300,7 @@ describe('OrganizationAwardsService', () => {
 
     it('answers 409 AWARD_EXISTS when the unique index catches a race', async () => {
       repository.createAward.mockResolvedValue(null);
-      await expect(
-        errorCode(service.createAward('user-1', 'event-1', input)),
-      ).resolves.toEqual({
+      await expect(errorCode(service.createAward('user-1', 'event-1', input))).resolves.toEqual({
         status: 409,
         code: 'AWARD_EXISTS',
       });

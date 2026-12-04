@@ -73,9 +73,7 @@ export class OrganizationAwardsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The organization of a staff user, or null when the user has none. */
-  async findOrganizationOfUser(
-    userId: string,
-  ): Promise<{ id: string; status: OrgStatus } | null> {
+  async findOrganizationOfUser(userId: string): Promise<{ id: string; status: OrgStatus } | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { organization: { select: { id: true, status: true } } },
@@ -135,10 +133,7 @@ export class OrganizationAwardsRepository {
       return await db.award.create({ data, select: awardSelect });
     } catch (error: unknown) {
       // The only unique index an insert into awards can break (id is generated).
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         return null;
       }
       throw error;

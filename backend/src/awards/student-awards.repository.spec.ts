@@ -6,9 +6,7 @@ describe('StudentAwardsRepository', () => {
     student: { findUnique: vi.fn() },
     award: { findMany: vi.fn().mockResolvedValue([]) },
   };
-  const repository = new StudentAwardsRepository(
-    prisma as unknown as PrismaService,
-  );
+  const repository = new StudentAwardsRepository(prisma as unknown as PrismaService);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -16,9 +14,7 @@ describe('StudentAwardsRepository', () => {
 
   it('finds the student id by user id and selects nothing else', async () => {
     prisma.student.findUnique.mockResolvedValue({ id: 'student-1' });
-    await expect(repository.findStudentIdByUserId('user-1')).resolves.toBe(
-      'student-1',
-    );
+    await expect(repository.findStudentIdByUserId('user-1')).resolves.toBe('student-1');
     expect(prisma.student.findUnique).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
       select: { id: true },
@@ -27,9 +23,7 @@ describe('StudentAwardsRepository', () => {
 
   it('returns null when the user has no student record', async () => {
     prisma.student.findUnique.mockResolvedValue(null);
-    await expect(
-      repository.findStudentIdByUserId('user-1'),
-    ).resolves.toBeNull();
+    await expect(repository.findStudentIdByUserId('user-1')).resolves.toBeNull();
   });
 
   it('asks only for the student awards, newest event first, without personal fields', async () => {

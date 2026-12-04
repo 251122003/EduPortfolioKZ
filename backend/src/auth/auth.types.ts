@@ -6,7 +6,8 @@ export const userRoles = ['student', 'organization', 'admin'] as const;
 export type UserRoleName = (typeof userRoles)[number];
 
 /** What the client sends to POST /auth/login: a student uses phone, staff use email as login. */
-export type LoginRequest = { phone: string; password: string } | { login: string; password: string };
+export type LoginRequest =
+  { phone: string; password: string } | { login: string; password: string };
 
 /** What the client sends to POST /auth/register/student. */
 export interface RegisterStudentRequest {

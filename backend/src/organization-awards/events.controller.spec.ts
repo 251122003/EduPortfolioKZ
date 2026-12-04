@@ -15,12 +15,8 @@ describe('UC-2 controllers', () => {
     createAward: vi.fn().mockResolvedValue({ id: 'award-1' }),
     listAwards: vi.fn().mockResolvedValue({ awards: [] }),
   };
-  const events = new EventsController(
-    service as unknown as OrganizationAwardsService,
-  );
-  const awards = new OrganizationAwardsController(
-    service as unknown as OrganizationAwardsService,
-  );
+  const events = new EventsController(service as unknown as OrganizationAwardsService);
+  const awards = new OrganizationAwardsController(service as unknown as OrganizationAwardsService);
 
   it('passes the signed-in user and the validated data to the service', async () => {
     const event = {
@@ -44,11 +40,7 @@ describe('UC-2 controllers', () => {
       documentNumber: 'DOC-1',
     };
     await events.createAward(user, { id: 'event-1' }, award);
-    expect(service.createAward).toHaveBeenCalledWith(
-      'user-1',
-      'event-1',
-      award,
-    );
+    expect(service.createAward).toHaveBeenCalledWith('user-1', 'event-1', award);
 
     await awards.list(user);
     expect(service.listAwards).toHaveBeenCalledWith('user-1');
@@ -57,13 +49,8 @@ describe('UC-2 controllers', () => {
   it.each([EventsController, OrganizationAwardsController])(
     '%o is protected by SessionGuard and RolesGuard and open only to organizations',
     (controller) => {
-      expect(Reflect.getMetadata(GUARDS_METADATA, controller)).toEqual([
-        SessionGuard,
-        RolesGuard,
-      ]);
-      expect(Reflect.getMetadata(ROLES_KEY, controller)).toEqual([
-        'organization',
-      ]);
+      expect(Reflect.getMetadata(GUARDS_METADATA, controller)).toEqual([SessionGuard, RolesGuard]);
+      expect(Reflect.getMetadata(ROLES_KEY, controller)).toEqual(['organization']);
     },
   );
 });

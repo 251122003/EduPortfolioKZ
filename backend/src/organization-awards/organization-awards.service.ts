@@ -1,14 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { AuditLogRepository } from '../auth/repositories/audit-log.repository.js';
 import { StudentRepository } from '../auth/repositories/student.repository.js';
-import {
-  IdentityCrypto,
-  normalizeName,
-} from '../common/identity/identity-crypto.js';
-import {
-  type DbClient,
-  TransactionRunner,
-} from '../prisma/transaction-runner.js';
+import { IdentityCrypto, normalizeName } from '../common/identity/identity-crypto.js';
+import { type DbClient, TransactionRunner } from '../prisma/transaction-runner.js';
 import type {
   CreateAwardInput,
   CreateEventInput,
@@ -43,10 +37,7 @@ export class OrganizationAwardsService {
   ) {}
 
   /** POST /events. */
-  async createEvent(
-    userId: string,
-    input: CreateEventInput,
-  ): Promise<OrganizationEvent> {
+  async createEvent(userId: string, input: CreateEventInput): Promise<OrganizationEvent> {
     const organizationId = await this.requireVerifiedOrganization(userId);
     const event = await this.transactions.run(async (db) => {
       const created = await this.repository.createEvent(
@@ -94,19 +85,10 @@ export class OrganizationAwardsService {
   ): Promise<OrganizationAward> {
     const organizationId = await this.requireVerifiedOrganization(userId);
     const award = await this.transactions.run(async (db) => {
-      if (
-        (await this.repository.findOwnEvent(organizationId, eventId, db)) ===
-        null
-      ) {
+      if ((await this.repository.findOwnEvent(organizationId, eventId, db)) === null) {
         throw eventNotFound();
       }
-      if (
-        await this.repository.documentNumberExists(
-          organizationId,
-          input.documentNumber,
-          db,
-        )
-      ) {
+      if (await this.repository.documentNumberExists(organizationId, input.documentNumber, db)) {
         throw awardExists();
       }
       const studentId = await this.findOrCreateStudent(userId, input, db);

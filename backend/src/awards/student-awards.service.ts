@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { notSignedIn } from '../auth/auth.errors.js';
 import type { StudentAward, StudentAwardsResponse } from './awards.types.js';
-import {
-  type StudentAwardRow,
-  StudentAwardsRepository,
-} from './student-awards.repository.js';
+import { type StudentAwardRow, StudentAwardsRepository } from './student-awards.repository.js';
 
 // FR-12: a signed-in student sees all own awards, revoked ones included and marked.
 @Injectable()
@@ -29,8 +26,7 @@ function toStudentAward(row: StudentAwardRow): StudentAward {
     place: row.place,
     documentNumber: row.documentNumber,
     status: row.status,
-    revokeReason:
-      row.status === 'revoked' ? (row.changeRequests[0]?.reason ?? null) : null,
+    revokeReason: row.status === 'revoked' ? (row.changeRequests[0]?.reason ?? null) : null,
     event: {
       title: row.event.title,
       subject: row.event.subject,

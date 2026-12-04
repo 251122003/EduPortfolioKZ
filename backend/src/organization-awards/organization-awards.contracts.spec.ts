@@ -52,9 +52,7 @@ describe('createAwardSchema', () => {
     ['an empty document number', { documentNumber: '  ' }],
     ['a too long document number', { documentNumber: 'x'.repeat(101) }],
   ])('rejects %s', (_, change) => {
-    expect(createAwardSchema.safeParse({ ...award, ...change }).success).toBe(
-      false,
-    );
+    expect(createAwardSchema.safeParse({ ...award, ...change }).success).toBe(false);
   });
 
   it('rejects a missing field', () => {
@@ -65,9 +63,7 @@ describe('createAwardSchema', () => {
 
 describe('createEventSchema', () => {
   it('accepts a valid event', () => {
-    expect(createEventSchema.parse({ ...event, title: ' Olympiad ' })).toEqual(
-      event,
-    );
+    expect(createEventSchema.parse({ ...event, title: ' Olympiad ' })).toEqual(event);
   });
 
   it.each([
@@ -77,9 +73,7 @@ describe('createEventSchema', () => {
     ['an empty title', { title: ' ' }],
     ['a too long subject', { subject: 'x'.repeat(101) }],
   ])('rejects %s', (_, change) => {
-    expect(createEventSchema.safeParse({ ...event, ...change }).success).toBe(
-      false,
-    );
+    expect(createEventSchema.safeParse({ ...event, ...change }).success).toBe(false);
   });
 });
 

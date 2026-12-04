@@ -1,6 +1,7 @@
 import { type FormEvent, type KeyboardEvent, type ReactElement, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { errorText, t } from '../../i18n';
+import { loginTargetFor } from '../../routing/loginTarget';
 import { useSessionStore } from '../../stores/sessionStore';
 import type { LoginRequest } from '../../types/api';
 import { FormAlert, FormField, SubmitButton } from '../components/FormField';
@@ -37,7 +38,9 @@ function bodyFor(tab: LoginTab, login: string, password: string): LoginRequest {
 }
 
 export function LoginPage(): ReactElement {
-  const navigate = useNavigate();
+  const location = useLocation();
+  const user = useSessionStore((state) => state.user);
+  const checked = useSessionStore((state) => state.checked);
   const signIn = useSessionStore((state) => state.login);
   const [tab, setTab] = useState<LoginTab>('student');
   const [login, setLogin] = useState('');
@@ -81,16 +84,19 @@ export function LoginPage(): ReactElement {
     inFlight.current = true;
     setSubmitting(true);
     const ok = await signIn(bodyFor(tab, login, password));
-    if (ok) {
-      navigate('/me', { replace: true });
-      return;
-    }
-    // One text for an unknown login and a wrong password (INVALID_CREDENTIALS).
+    // On success the store now holds the user and the render below redirects by role.
+    if (ok) return;
+    // One text for an unknown login and a wrong password (INVALID_CREDENTIALS);
+    // PROFILE_LOAD_FAILED when /auth/me failed and the session was closed again.
     setFormError(errorText(useSessionStore.getState().error ?? 'UNKNOWN'));
     setPassword('');
     inFlight.current = false;
     setSubmitting(false);
   }
+
+  if (!checked) return <p className="text-ink/70">{t.common.loading}</p>;
+  // Both a fresh sign-in and an already signed-in user who opens /login land here.
+  if (user !== null) return <Navigate to={loginTargetFor(user.role, location.state)} replace />;
 
   return (
     <section className="mx-auto max-w-md space-y-6">

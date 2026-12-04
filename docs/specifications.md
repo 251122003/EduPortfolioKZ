@@ -353,6 +353,7 @@ The backend follows a layered structure: **controller** (HTTP, validation) → *
 | `/register/otp` | SMS code confirmation | Public |
 | `/login` | Sign in | Public |
 | `/me` | Student profile | Signed-in users; others are redirected to `/login` |
+| `/org` | Organization area (placeholder until the organization page is built) | Signed-in users; others are redirected to `/login` |
 | `/v/:token` | Public verification | Public |
 | any other | 404 | Public |
 
@@ -364,6 +365,7 @@ The browser calls the API only under the **`/api`** prefix on its own origin (fo
 - `/register/otp` takes a 6-digit code. "Send again" is disabled for 60 seconds after each code; a resend replaces `otpId`. Wrong code shows `attemptsLeft`; 423 `OTP_LOCKED` disables the form. After 201 the client loads `/auth/me` and opens `/me`; when `guardianConsentRequired` is true, `/me` shows a notice.
 - `/me` (FR-12) is titled "My awards" and loads `GET /api/me/awards`. A summary shows the total number of awards and the number of valid ones; valid means `active` or `corrected` (a corrected award is still genuine, only `revoked` is not). Each award shows type and place (when set), subject, event, level, organization, date (DD.MM.YYYY), the document number in a monospace font, and the status as text and color: `active` green "valid", `corrected` yellow "corrected", `revoked` red "revoked". A revoked award is muted and shows `revokeReason` when it is not null. The subject is free text on the server; known codes (`mathematics`, `physics`, `chemistry`) are shown by their name from `src/i18n/ru.ts`, any other value as it is. States: loading; empty ("no awards yet"); an error text chosen by `error.code` with a "Retry" button; 403 `FORBIDDEN` (an organization or admin) shows "this is a student page" without a retry. Awards are cleared before every load, so another user in the same tab never sees the previous list.
 - `/login` has two tabs: "Student" (phone + password) and "Organization / admin" (email + password). Any 401 shows one text, "wrong login or password".
+- After a successful login the client loads `GET /api/auth/me` and opens a page by `role`: `student` → `/me`, `organization` → `/org`, `admin` → `/`. When `/login` was opened by the protected-route guard, it returns to that page (`state.from`) only if the path is on the same site, is not `/login` and the role may open it (`/me` is for students only, `/org` for organizations only); otherwise it opens the role's page. A user who is already signed in and opens `/login` is redirected the same way. If `/auth/me` fails after a successful login, the client calls `POST /api/auth/logout` to close the session, stays on `/login` and shows "could not load profile data, sign in again" (client code `PROFILE_LOAD_FAILED`).
 - Error texts are chosen by `error.code` from `src/i18n/ru.ts`; the server `message` is never shown. Submit buttons are disabled while a request runs.
 
 ## 11. API overview (REST)

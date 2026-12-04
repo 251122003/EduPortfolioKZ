@@ -17,6 +17,10 @@ vi.mock('../../api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+vi.mock('../../api/awards', () => ({
+  getMyAwards: () => Promise.resolve({ awards: [] }),
+}));
+
 function renderOtp(state: unknown = { otpId: 'otp-1' }): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, {
     initialEntries: [{ pathname: '/register/otp', state }],

@@ -14,6 +14,10 @@ vi.mock('./api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+vi.mock('./api/awards', () => ({
+  getMyAwards: () => Promise.resolve({ awards: [] }),
+}));
+
 function renderAt(path: string): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);

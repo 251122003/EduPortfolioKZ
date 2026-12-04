@@ -13,6 +13,10 @@ vi.mock('../../api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+vi.mock('../../api/awards', () => ({
+  getMyAwards: () => Promise.resolve({ awards: [] }),
+}));
+
 function renderAt(path: string): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);
@@ -36,7 +40,7 @@ describe('RequireAuth', () => {
     expect(screen.getByText('Загрузка…')).toBeInTheDocument();
   });
 
-  it('opens /me for a signed-in user', () => {
+  it('opens /me for a signed-in user', async () => {
     useSessionStore.setState({
       user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null },
       checked: true,
@@ -45,6 +49,7 @@ describe('RequireAuth', () => {
     });
     renderAt('/me');
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Профиль студента' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Мои награды' })).toBeInTheDocument();
+    expect(await screen.findByText('Пока наград нет')).toBeInTheDocument();
   });
 });

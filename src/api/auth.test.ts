@@ -45,6 +45,7 @@ describe('auth API', () => {
       phone: '+77001234567',
       password: 'secret123',
       locale: 'ru' as const,
+      consent: true as const,
     };
 
     await expect(registerStudent(body)).resolves.toEqual({ otpId: 'o1' });

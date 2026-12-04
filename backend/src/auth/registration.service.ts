@@ -25,6 +25,8 @@ const pendingRegistrationSchema = z.object({
   fullName: z.string(),
   passwordHash: z.string(),
   locale: z.enum(['kk', 'ru']),
+  // When the form with the personal data consent was sent (server clock).
+  consentAcceptedAt: z.iso.datetime(),
 });
 type PendingRegistration = z.infer<typeof pendingRegistrationSchema>;
 
@@ -72,6 +74,7 @@ export class RegistrationService {
       fullName: input.fullName,
       passwordHash,
       locale: input.locale,
+      consentAcceptedAt: this.clock().toISOString(),
     };
     const issued = await this.otp.issue({
       phoneHash,
@@ -123,7 +126,11 @@ export class RegistrationService {
     const { userId, studentId } = await this.transactions.run(async (db) => {
       await this.otp.consume(row.id, db);
       const user = await this.users.createStudentUser(
-        { passwordHash: pending.passwordHash, locale: pending.locale },
+        {
+          passwordHash: pending.passwordHash,
+          locale: pending.locale,
+          consentAcceptedAt: new Date(pending.consentAcceptedAt),
+        },
         db,
       );
       await this.audit.record(
@@ -132,7 +139,11 @@ export class RegistrationService {
           entity: 'user',
           entityId: user.id,
           action: 'create',
-          after: { role: 'student', locale: pending.locale },
+          after: {
+            role: 'student',
+            locale: pending.locale,
+            consentAcceptedAt: pending.consentAcceptedAt,
+          },
         },
         db,
       );

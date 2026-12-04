@@ -68,7 +68,14 @@ describe('Student registration (e2e)', () => {
 
     const started = await request(app.getHttpServer())
       .post('/api/auth/register/student')
-      .send({ iin, fullName: '  тестов  ТЕСТ ', phone, password: 'Correct-Horse-1', locale: 'kk' })
+      .send({
+        iin,
+        fullName: '  тестов  ТЕСТ ',
+        phone,
+        password: 'Correct-Horse-1',
+        locale: 'kk',
+        consent: true,
+      })
       .expect(202);
     const otpId = (started.body as { otpId: string }).otpId;
 
@@ -88,6 +95,10 @@ describe('Student registration (e2e)', () => {
     expect(user.role).toBe('student');
     expect(user.locale).toBe('kk');
     expect(user.passwordHash).not.toContain('Correct-Horse-1');
+    // The consent time is stored on the user and never returned.
+    expect(user.consentAcceptedAt).toBeInstanceOf(Date);
+    expect(user.consentAcceptedAt?.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(JSON.stringify(finished.body)).not.toContain('consentAcceptedAt');
 
     const otp = await prisma.otpCode.findUniqueOrThrow({ where: { id: otpId } });
     expect(otp.status).toBe('verified');
@@ -108,7 +119,7 @@ describe('Student registration (e2e)', () => {
 
     const started = await request(app.getHttpServer())
       .post('/api/auth/register/student')
-      .send({ iin, fullName: 'Жаңа Оқушы', phone, password: 'Correct-Horse-1' })
+      .send({ iin, fullName: 'Жаңа Оқушы', phone, password: 'Correct-Horse-1', consent: true })
       .expect(202);
     const otpId = (started.body as { otpId: string }).otpId;
 
@@ -132,6 +143,7 @@ describe('Student registration (e2e)', () => {
     expect(me.body).toMatchObject({ role: 'student', studentId: body.studentId, organization: null });
     expect(JSON.stringify(me.body)).not.toContain(iin);
     expect(JSON.stringify(me.body)).not.toContain(phone);
+    expect(JSON.stringify(me.body)).not.toContain('consentAcceptedAt');
 
     // The new student can also sign in with phone + password.
     await request(app.getHttpServer())
@@ -155,10 +167,35 @@ describe('Student registration (e2e)', () => {
         fullName: 'Тестов Тест',
         phone: syntheticPhone(),
         password: 'Correct-Horse-1',
+        consent: true,
       })
       .expect(422);
     expect(response.body).toEqual({
       error: { code: 'VALIDATION_ERROR', message: 'iin: Invalid IIN' },
     });
+  });
+
+  it.each([
+    ['without consent', {}],
+    ['with consent false', { consent: false }],
+    ['with consent of a wrong type', { consent: 'yes' }],
+  ])('answers 422 %s and sends no SMS', async (_reason, consent) => {
+    const phone = syntheticPhone();
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/register/student')
+      .send({
+        iin: syntheticIin('060510'),
+        fullName: 'Тестов Тест',
+        phone,
+        password: 'Correct-Horse-1',
+        ...consent,
+      })
+      .expect(422);
+    expect(response.body).toEqual({
+      error: { code: 'VALIDATION_ERROR', message: 'consent: Consent is required' },
+    });
+    expect(await prisma.otpCode.count({ where: { phoneHash: crypto.hash('phone', phone) } })).toBe(
+      0,
+    );
   });
 });

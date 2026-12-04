@@ -62,6 +62,7 @@ Login accounts for students, organization staff and admins.
 | `locale` | `locale` |  | NOT NULL, DEFAULT 'ru' | Interface language: kk / ru |
 | `organization_id` | `UUID` | FK | NULL, ON DELETE RESTRICT, CHECK ((role = 'organization') = (organization_id IS NOT NULL)) | Organization of a staff account; NULL for students and admins |
 | `created_at` | `TIMESTAMPTZ` |  | NOT NULL, DEFAULT now() | Account creation time |
+| `consent_accepted_at` | `TIMESTAMPTZ` |  | NULL | When the student sent the registration form with the personal data consent (server clock, UC-1); NULL for staff, admins and students registered before consent was stored. Never returned by the API |
 
 ### `students`
 

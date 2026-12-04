@@ -106,14 +106,34 @@ describe('RegisterPage', () => {
     expect(screen.getByLabelText('ИИН')).not.toHaveAttribute('aria-invalid');
   });
 
-  it('does not send the form without consent', () => {
+  it('does not send the form without consent and shows the error under the checkbox', () => {
     renderAt('/register');
     fillValidForm();
-    fireEvent.click(screen.getByLabelText(/согласен/));
+    fireEvent.click(screen.getByRole('checkbox', { name: /согласен/ }));
     fireEvent.click(submitButton());
 
-    expect(screen.getByLabelText(/согласен/)).toHaveAttribute('aria-invalid', 'true');
+    const consent = screen.getByRole('checkbox', { name: /согласен/ });
+    expect(consent).not.toBeChecked();
+    expect(consent).toHaveAttribute('aria-invalid', 'true');
+    expect(consent).toHaveAccessibleDescription(
+      'Без согласия на обработку данных регистрация невозможна',
+    );
+    expect(consent).toHaveFocus();
     expect(authApi.registerStudent).not.toHaveBeenCalled();
+  });
+
+  it('sends consent: true when the checkbox is ticked', async () => {
+    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    renderAt('/register');
+    fillValidForm();
+    expect(screen.getByRole('checkbox', { name: /согласен/ })).toBeChecked();
+    fireEvent.click(submitButton());
+
+    await waitFor(() =>
+      expect(authApi.registerStudent).toHaveBeenCalledWith(
+        expect.objectContaining({ consent: true }),
+      ),
+    );
   });
 
   it('sends fullName from three parts and opens /register/otp with the otpId only', async () => {
@@ -129,6 +149,7 @@ describe('RegisterPage', () => {
       phone: '+7 701 234 56 78',
       password: 'secret123',
       locale: 'ru',
+      consent: true,
     });
     expect(router.state.location.state).toEqual({ otpId: 'otp-1' });
   });

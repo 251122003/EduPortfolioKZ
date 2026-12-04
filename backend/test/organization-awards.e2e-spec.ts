@@ -191,9 +191,11 @@ describe('Organization events and awards (e2e)', () => {
     const audit = await prisma.auditLog.findMany({
       where: { actorId: org.userId },
     });
-    expect(
-      audit.map((entry) => `${entry.entity}:${entry.action}`).sort(),
-    ).toEqual(['award:create', 'event:create', 'student:create']);
+    expect(audit.map((entry) => `${entry.entity}:${entry.action}`).sort()).toEqual([
+      'award:create',
+      'event:create',
+      'student:create',
+    ]);
     expect(JSON.stringify(audit)).not.toContain(iin);
     expect(JSON.stringify(audit)).not.toContain(phone);
     expect(JSON.stringify(audit)).not.toContain('Айгерим');
@@ -259,9 +261,7 @@ describe('Organization events and awards (e2e)', () => {
       iin: badIin,
       documentNumber: `E2E-${run}-A`,
     }).expect(422);
-    expect((invalid.body as { error: { code: string } }).error.code).toBe(
-      'VALIDATION_ERROR',
-    );
+    expect((invalid.body as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
     expect(JSON.stringify(invalid.body)).not.toContain(badIin);
 
     await post({ ...participant, documentNumber: `E2E-${run}-B` }).expect(201);
@@ -270,9 +270,7 @@ describe('Organization events and awards (e2e)', () => {
       ...participant,
       documentNumber: `E2E-${run}-B`,
     }).expect(409);
-    expect((duplicate.body as { error: { code: string } }).error.code).toBe(
-      'AWARD_EXISTS',
-    );
+    expect((duplicate.body as { error: { code: string } }).error.code).toBe('AWARD_EXISTS');
 
     const mismatch = await post({
       ...participant,

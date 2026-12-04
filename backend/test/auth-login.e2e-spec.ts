@@ -11,7 +11,9 @@ const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'Demo-Password-2026';
 
 function sessionCookie(response: request.Response): string {
   const header: unknown = response.headers['set-cookie'];
-  const cookies = Array.isArray(header) ? header.filter((c): c is string => typeof c === 'string') : [];
+  const cookies = Array.isArray(header)
+    ? header.filter((c): c is string => typeof c === 'string')
+    : [];
   const session = cookies.find((cookie) => cookie.startsWith('session='));
   if (session === undefined) {
     throw new Error('No session cookie in the response');

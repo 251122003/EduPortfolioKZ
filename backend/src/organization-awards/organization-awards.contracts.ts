@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { iinSchema, phoneSchema } from '../auth/auth.contracts.js';
-import type {
-  CreateAwardRequest,
-  CreateEventRequest,
-} from './organization-awards.types.js';
+import type { CreateAwardRequest, CreateEventRequest } from './organization-awards.types.js';
 
 export type {
   CreateAwardRequest,
@@ -17,13 +14,7 @@ export type {
 // Request schemas for UC-2. The server validates with them; the plain types in
 // organization-awards.types.ts are what the web client uses.
 
-export const eventLevels = [
-  'school',
-  'district',
-  'regional',
-  'national',
-  'international',
-] as const;
+export const eventLevels = ['school', 'district', 'regional', 'national', 'international'] as const;
 export const awardTypes = ['diploma', 'certificate'] as const;
 
 export const createEventSchema = z.object({
@@ -58,13 +49,7 @@ export type EventIdParams = z.output<typeof eventIdParamsSchema>;
 
 // The plain request types must accept exactly what the schemas accept.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-const eventRequestMatchesSchema: Same<
-  CreateEventRequest,
-  z.input<typeof createEventSchema>
-> = true;
-const awardRequestMatchesSchema: Same<
-  CreateAwardRequest,
-  z.input<typeof createAwardSchema>
-> = true;
+const eventRequestMatchesSchema: Same<CreateEventRequest, z.input<typeof createEventSchema>> = true;
+const awardRequestMatchesSchema: Same<CreateAwardRequest, z.input<typeof createAwardSchema>> = true;
 void eventRequestMatchesSchema;
 void awardRequestMatchesSchema;

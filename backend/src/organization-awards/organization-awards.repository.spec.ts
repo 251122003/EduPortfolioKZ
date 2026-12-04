@@ -19,9 +19,7 @@ describe('OrganizationAwardsRepository', () => {
     award: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
     aiJob: { create: vi.fn() },
   };
-  const repository = new OrganizationAwardsRepository(
-    prisma as unknown as PrismaService,
-  );
+  const repository = new OrganizationAwardsRepository(prisma as unknown as PrismaService);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -36,16 +34,12 @@ describe('OrganizationAwardsRepository', () => {
       status: 'verified',
     });
     prisma.user.findUnique.mockResolvedValue(null);
-    await expect(
-      repository.findOrganizationOfUser('user-1'),
-    ).resolves.toBeNull();
+    await expect(repository.findOrganizationOfUser('user-1')).resolves.toBeNull();
   });
 
   it('looks for an event only inside the own organization', async () => {
     prisma.event.findFirst.mockResolvedValue(null);
-    await expect(
-      repository.findOwnEvent('org-1', 'event-1'),
-    ).resolves.toBeNull();
+    await expect(repository.findOwnEvent('org-1', 'event-1')).resolves.toBeNull();
     expect(prisma.event.findFirst).toHaveBeenCalledWith({
       where: { id: 'event-1', organizationId: 'org-1' },
       select: { id: true },
@@ -54,9 +48,7 @@ describe('OrganizationAwardsRepository', () => {
 
   it('checks the document number inside one organization', async () => {
     prisma.award.findUnique.mockResolvedValue({ id: 'award-1' });
-    await expect(
-      repository.documentNumberExists('org-1', 'DOC-1'),
-    ).resolves.toBe(true);
+    await expect(repository.documentNumberExists('org-1', 'DOC-1')).resolves.toBe(true);
     expect(prisma.award.findUnique).toHaveBeenCalledWith({
       where: {
         organizationId_documentNumber: {

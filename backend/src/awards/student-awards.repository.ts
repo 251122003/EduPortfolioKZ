@@ -1,10 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  AwardStatus,
-  AwardType,
-  EventLevel,
-  OrgStatus,
-} from '../generated/prisma/client.js';
+import type { AwardStatus, AwardType, EventLevel, OrgStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** An award row with only the fields GET /me/awards may show. */
@@ -43,11 +38,7 @@ export class StudentAwardsRepository {
   findByStudentId(studentId: string): Promise<StudentAwardRow[]> {
     return this.prisma.award.findMany({
       where: { studentId },
-      orderBy: [
-        { event: { eventDate: 'desc' } },
-        { createdAt: 'desc' },
-        { id: 'desc' },
-      ],
+      orderBy: [{ event: { eventDate: 'desc' } }, { createdAt: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
         type: true,

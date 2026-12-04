@@ -71,7 +71,9 @@ describe('LoginService', () => {
 
     users.findStaffByLogin.mockResolvedValue(null);
     const verify = vi.spyOn(argon2, 'verify');
-    const unknownUser = await errorOf(service.login({ login: 'nobody@b.test', password: PASSWORD }));
+    const unknownUser = await errorOf(
+      service.login({ login: 'nobody@b.test', password: PASSWORD }),
+    );
 
     expect(unknownUser.getResponse()).toEqual(wrongPassword.getResponse());
     expect(verify).toHaveBeenCalledTimes(1);

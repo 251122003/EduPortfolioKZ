@@ -1,8 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
-import type {
-  StudentAwardRow,
-  StudentAwardsRepository,
-} from './student-awards.repository.js';
+import type { StudentAwardRow, StudentAwardsRepository } from './student-awards.repository.js';
 import { StudentAwardsService } from './student-awards.service.js';
 
 function row(overrides: Partial<StudentAwardRow> = {}): StudentAwardRow {
@@ -29,9 +26,7 @@ describe('StudentAwardsService', () => {
     findStudentIdByUserId: vi.fn(),
     findByStudentId: vi.fn(),
   };
-  const service = new StudentAwardsService(
-    repository as unknown as StudentAwardsRepository,
-  );
+  const service = new StudentAwardsService(repository as unknown as StudentAwardsRepository);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,10 +60,7 @@ describe('StudentAwardsService', () => {
   });
 
   it('keeps the order given by the repository', async () => {
-    repository.findByStudentId.mockResolvedValue([
-      row({ id: 'new' }),
-      row({ id: 'old' }),
-    ]);
+    repository.findByStudentId.mockResolvedValue([row({ id: 'new' }), row({ id: 'old' })]);
     const { awards } = await service.listForUser('user-1');
     expect(awards.map((a) => a.id)).toEqual(['new', 'old']);
   });
@@ -111,9 +103,7 @@ describe('StudentAwardsService', () => {
 
   it('answers 401 when the user has no student record', async () => {
     repository.findStudentIdByUserId.mockResolvedValue(null);
-    const error: unknown = await service
-      .listForUser('ghost')
-      .catch((e: unknown) => e);
+    const error: unknown = await service.listForUser('ghost').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(UnauthorizedException);
     expect((error as UnauthorizedException).getResponse()).toMatchObject({
       code: 'UNAUTHORIZED',

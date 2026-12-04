@@ -6,10 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import type { StudentAwardsResponse } from '../src/awards/awards.types.js';
-import {
-  IdentityCrypto,
-  normalizePhone,
-} from '../src/common/identity/identity-crypto.js';
+import { IdentityCrypto, normalizePhone } from '../src/common/identity/identity-crypto.js';
 import { iinCheckDigit } from '../src/common/identity/iin.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -136,12 +133,7 @@ describe('Student awards (e2e)', () => {
     const me = await createStudent(passwordHash);
     const other = await createStudent(passwordHash);
 
-    const award = (
-      eventId: string,
-      studentId: string,
-      doc: string,
-      status: 'active' | 'revoked',
-    ) =>
+    const award = (eventId: string, studentId: string, doc: string, status: 'active' | 'revoked') =>
       prisma.award.create({
         data: {
           organizationId: organization.id,
@@ -238,9 +230,7 @@ describe('Student awards (e2e)', () => {
   });
 
   it('answers 401 UNAUTHORIZED without a session', async () => {
-    const response = await request(app.getHttpServer())
-      .get('/api/me/awards')
-      .expect(401);
+    const response = await request(app.getHttpServer()).get('/api/me/awards').expect(401);
     expect(response.body).toEqual({
       error: { code: 'UNAUTHORIZED', message: 'Sign in required' },
     });

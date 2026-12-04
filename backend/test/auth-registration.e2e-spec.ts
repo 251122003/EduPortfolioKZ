@@ -139,7 +139,11 @@ describe('Student registration (e2e)', () => {
       .get('/api/auth/me')
       .set('Cookie', (session ?? '').split(';')[0])
       .expect(200);
-    expect(me.body).toMatchObject({ role: 'student', studentId: body.studentId, organization: null });
+    expect(me.body).toMatchObject({
+      role: 'student',
+      studentId: body.studentId,
+      organization: null,
+    });
     expect(JSON.stringify(me.body)).not.toContain(iin);
     expect(JSON.stringify(me.body)).not.toContain(phone);
     expect(JSON.stringify(me.body)).not.toContain('consentAcceptedAt');

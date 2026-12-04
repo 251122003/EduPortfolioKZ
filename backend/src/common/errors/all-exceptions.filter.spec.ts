@@ -59,7 +59,9 @@ describe('AllExceptionsFilter', () => {
   it('uses the code given inside the exception', () => {
     const { host, json } = fakeHost();
     filter.catch(new ConflictException({ code: 'AWARD_EXISTS', message: 'Already added' }), host);
-    expect(json).toHaveBeenCalledWith({ error: { code: 'AWARD_EXISTS', message: 'Already added' } });
+    expect(json).toHaveBeenCalledWith({
+      error: { code: 'AWARD_EXISTS', message: 'Already added' },
+    });
   });
 
   it('passes attemptsLeft through when the exception has it', () => {

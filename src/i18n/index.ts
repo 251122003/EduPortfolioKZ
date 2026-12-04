@@ -13,3 +13,14 @@ function isKnownErrorCode(code: string): code is ErrorCode {
 export function errorText(code: string): string {
   return isKnownErrorCode(code) ? t.errors[code] : t.errors.UNKNOWN;
 }
+
+type SubjectCode = keyof typeof ru.awards.subjects;
+
+function isKnownSubject(code: string): code is SubjectCode {
+  return Object.hasOwn(t.awards.subjects, code);
+}
+
+/** Name of an event subject; a code without a translation is shown as it is. */
+export function subjectText(code: string): string {
+  return isKnownSubject(code) ? t.awards.subjects[code] : code;
+}

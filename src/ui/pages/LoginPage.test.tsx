@@ -16,6 +16,10 @@ vi.mock('../../api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+vi.mock('../../api/awards', () => ({
+  getMyAwards: () => Promise.resolve({ awards: [] }),
+}));
+
 const student: MeResponse = {
   userId: 'u1',
   role: 'student',

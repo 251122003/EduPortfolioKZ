@@ -53,7 +53,6 @@ export const ru = {
     register: 'Регистрация',
     registerOtp: 'Подтверждение по SMS',
     login: 'Вход',
-    profile: 'Профиль студента',
     verify: 'Проверка диплома',
     notFound: 'Страница не найдена',
     notFoundText: 'Такой страницы нет. Проверьте адрес.',
@@ -113,6 +112,48 @@ export const ru = {
   profile: {
     guardianConsent:
       'Вам ещё нет 18 лет. Потребуется согласие родителя или законного представителя на обработку ваших данных.',
+  },
+  awards: {
+    title: 'Мои награды',
+    summaryLabel: 'Сводка',
+    total: 'Всего наград',
+    valid: 'Действительных',
+    listLabel: 'Список наград',
+    empty: 'Пока наград нет',
+    forbidden: 'Это страница студента',
+    retry: 'Повторить',
+    subject: 'Предмет',
+    event: 'Событие',
+    level: 'Уровень',
+    organization: 'Организация',
+    date: 'Дата',
+    documentNumber: 'Номер документа',
+    revokeReason: 'Причина отзыва',
+    statusLabel: 'Статус',
+    type: {
+      diploma: 'Диплом',
+      certificate: 'Сертификат',
+    },
+    place: (place: number): string => `${place} место`,
+    // Event subject is free text on the server (VARCHAR(100), no enum); known codes get a name,
+    // any other value is shown as is (subjectText in ./index.ts).
+    subjects: {
+      mathematics: 'Математика',
+      physics: 'Физика',
+      chemistry: 'Химия',
+    },
+    levels: {
+      school: 'Школьный',
+      district: 'Районный',
+      regional: 'Областной',
+      national: 'Республиканский',
+      international: 'Международный',
+    },
+    status: {
+      active: 'Действителен',
+      corrected: 'Исправлен',
+      revoked: 'Отозван',
+    },
   },
   // Keys match the `code` sent by the server exactly (auth.errors.ts, ZodValidationPipe,
   // AllExceptionsFilter) and by the API client (NETWORK_ERROR, UNKNOWN).

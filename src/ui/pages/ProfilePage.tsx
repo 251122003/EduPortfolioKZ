@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
 import { t } from '../../i18n';
-import { StubPage } from '../components/StubPage';
+import { PageTitle } from '../components/PageTitle';
+import { MyAwardsContainer } from '../containers/MyAwardsContainer';
 
 /** State passed to /me right after registration. */
 export interface ProfilePageState {
@@ -27,7 +28,8 @@ export function ProfilePage(): ReactElement {
           {t.profile.guardianConsent}
         </p>
       )}
-      <StubPage title={t.pages.profile} />
+      <PageTitle>{t.awards.title}</PageTitle>
+      <MyAwardsContainer />
     </div>
   );
 }

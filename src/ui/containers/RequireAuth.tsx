@@ -9,7 +9,13 @@ export function RequireAuth(): ReactElement {
   const checked = useSessionStore((state) => state.checked);
   const location = useLocation();
 
-  if (!checked) return <p className="text-ink/70">{t.common.loading}</p>;
+  if (!checked) {
+    return (
+      <p role="status" className="text-ink/70">
+        {t.common.loading}
+      </p>
+    );
+  }
   if (user === null) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }

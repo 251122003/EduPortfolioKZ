@@ -368,6 +368,7 @@ The browser calls the API only under the **`/api`** prefix on its own origin (fo
 - `/login` has two tabs: "Student" (phone + password) and "Organization / admin" (email + password). Any 401 shows one text, "wrong login or password".
 - After a successful login the client loads `GET /api/auth/me` and opens a page by `role`: `student` → `/me`, `organization` → `/org`, `admin` → `/`. When `/login` was opened by the protected-route guard, it returns to that page (`state.from`) only if the path is on the same site, is not `/login` and the role may open it (`/me` is for students only, `/org` for organizations only); otherwise it opens the role's page. A user who is already signed in and opens `/login` is redirected the same way. If `/auth/me` fails after a successful login, the client calls `POST /api/auth/logout` to close the session, stays on `/login` and shows "could not load profile data, sign in again" (client code `PROFILE_LOAD_FAILED`).
 - Error texts are chosen by `error.code` from `src/i18n/ru.ts`; the server `message` is never shown. Submit buttons are disabled while a request runs.
+- "Log out" in the header is disabled while the request runs. If `POST /api/auth/logout` fails, the user stays on the current page, stays signed in and sees the error text under the header; the client opens `/` only after a successful logout.
 
 ## 11. API overview (REST)
 

@@ -6,12 +6,18 @@ import { Header } from '../components/Header';
 export function HeaderContainer(): ReactElement {
   const user = useSessionStore((state) => state.user);
   const loading = useSessionStore((state) => state.loading);
+  const error = useSessionStore((state) => state.error);
   const logout = useSessionStore((state) => state.logout);
   const navigate = useNavigate();
 
   const handleLogout = (): void => {
-    void logout().then(() => navigate('/'));
+    void logout().then(() => {
+      // A failed logout keeps the user signed in: stay on the page and show the error.
+      if (useSessionStore.getState().user === null) navigate('/');
+    });
   };
 
-  return <Header isLoggedIn={user !== null} busy={loading} onLogout={handleLogout} />;
+  const isLoggedIn = user !== null;
+  // While signed in, the session error can only come from a failed logout.
+  return <Header isLoggedIn={isLoggedIn} busy={loading} error={isLoggedIn ? error : null} onLogout={handleLogout} />;
 }

@@ -206,7 +206,7 @@ describe('Organization events and awards (e2e)', () => {
     // UC-1: the student registers with the same IIN, name and phone and sees the award.
     const started = await request(app.getHttpServer())
       .post('/api/auth/register/student')
-      .send({ iin, fullName: 'ТЕСТОВА  айгерим', phone, password: PASSWORD })
+      .send({ iin, fullName: 'ТЕСТОВА  айгерим', phone, password: PASSWORD, consent: true })
       .expect(202);
     const otpId = (started.body as { otpId: string }).otpId;
     const verified = await request(app.getHttpServer())

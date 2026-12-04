@@ -112,6 +112,8 @@ export function RegisterPage(): ReactElement {
         phone: values.phone.trim(),
         password: values.password,
         locale: 'ru',
+        // validate() stops the form without the checkbox, so consent is always true here.
+        consent: true,
       });
       const state: OtpPageState = { otpId };
       navigate('/register/otp', { state });

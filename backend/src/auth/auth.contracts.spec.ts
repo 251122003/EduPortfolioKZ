@@ -13,6 +13,7 @@ const valid = {
   fullName: '  Сейтқали Аружан ',
   phone: '8 (701) 000-00-01',
   password: 'Correct-Horse-1',
+  consent: true,
 };
 
 describe('registerStudentSchema', () => {
@@ -25,7 +26,26 @@ describe('registerStudentSchema', () => {
       phone: '+77010000001',
       password: 'Correct-Horse-1',
       locale: 'ru',
+      consent: true,
     });
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['false', false],
+    ['the string "true"', 'true'],
+    ['a number', 1],
+  ])('answers 422 VALIDATION_ERROR when consent is %s', (_reason, consent) => {
+    try {
+      pipe.transform({ ...valid, consent });
+      expect.unreachable();
+    } catch (error: unknown) {
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as UnprocessableEntityException).getResponse()).toEqual({
+        code: 'VALIDATION_ERROR',
+        message: 'consent: Consent is required',
+      });
+    }
   });
 
   it.each([

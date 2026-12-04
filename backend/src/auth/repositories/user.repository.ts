@@ -25,7 +25,7 @@ export class UserRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   createStudentUser(
-    data: { passwordHash: string; locale: Locale },
+    data: { passwordHash: string; locale: Locale; consentAcceptedAt: Date },
     db: DbClient = this.prisma,
   ): Promise<User> {
     return db.user.create({ data: { ...data, role: 'student' } });

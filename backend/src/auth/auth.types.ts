@@ -15,6 +15,8 @@ export interface RegisterStudentRequest {
   phone: string;
   password: string;
   locale?: 'kk' | 'ru' | undefined;
+  /** Consent to personal data processing; only `true` is accepted. */
+  consent: true;
 }
 
 /** What the client sends to POST /auth/verify-otp. */

@@ -26,7 +26,10 @@ const input: RegisterStudentInput = {
   phone: '+77010000001',
   password: 'Correct-Horse-1',
   locale: 'kk',
+  consent: true,
 };
+// The consent time stored in the pending registration: a minute before NOW.
+const CONSENT_AT = '2026-11-16T09:59:00.000Z';
 
 function payloadFor(iin: string): Uint8Array<ArrayBuffer> {
   return crypto.encrypt(
@@ -36,6 +39,7 @@ function payloadFor(iin: string): Uint8Array<ArrayBuffer> {
       fullName: input.fullName,
       passwordHash: 'argon2-hash',
       locale: 'kk',
+      consentAcceptedAt: CONSENT_AT,
     }),
   );
 }
@@ -108,7 +112,12 @@ describe('RegistrationService', () => {
       expect(issued.phoneHash).toBe(crypto.hash('phone', input.phone));
       expect(issued.iinHash).toBe(crypto.hash('iin', input.iin));
       const pending = JSON.parse(crypto.decrypt(issued.payloadEncrypted)) as Record<string, string>;
-      expect(pending).toMatchObject({ iin: input.iin, phone: input.phone, locale: 'kk' });
+      expect(pending).toMatchObject({
+        iin: input.iin,
+        phone: input.phone,
+        locale: 'kk',
+        consentAcceptedAt: NOW.toISOString(),
+      });
       expect(pending.password).toBeUndefined();
       expect(await argon2.verify(pending.passwordHash, input.password)).toBe(true);
 
@@ -191,7 +200,7 @@ describe('RegistrationService', () => {
       expect(transactions.run).toHaveBeenCalledTimes(1);
       expect(otp.consume).toHaveBeenCalledWith('otp-1', db);
       expect(users.createStudentUser).toHaveBeenCalledWith(
-        { passwordHash: 'argon2-hash', locale: 'kk' },
+        { passwordHash: 'argon2-hash', locale: 'kk', consentAcceptedAt: new Date(CONSENT_AT) },
         db,
       );
       expect(matching.linkOrCreate).toHaveBeenCalledWith(
@@ -199,9 +208,21 @@ describe('RegistrationService', () => {
         db,
       );
       expect(audit.record).toHaveBeenCalledWith(
-        expect.objectContaining({ entity: 'user', action: 'create', entityId: 'user-1' }),
+        expect.objectContaining({
+          entity: 'user',
+          action: 'create',
+          entityId: 'user-1',
+          after: { role: 'student', locale: 'kk', consentAcceptedAt: CONSENT_AT },
+        }),
         db,
       );
+    });
+
+    it('keeps the consent time out of the response', async () => {
+      otp.check.mockResolvedValue(otpRow());
+      const body = JSON.stringify(await service.completeRegistration('otp-1', '123456'));
+      expect(body).not.toContain('consentAcceptedAt');
+      expect(body).not.toContain(CONSENT_AT);
     });
 
     it('returns guardianConsentRequired for a student under 18', async () => {

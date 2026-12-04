@@ -51,6 +51,8 @@ export const registerStudentSchema = z.object({
   phone: phoneSchema,
   password: z.string().min(8).max(128),
   locale: z.enum(['kk', 'ru']).default('ru'),
+  // Missing, false or any other value is a 422; the time of consent is set by the server.
+  consent: z.literal(true, { message: 'Consent is required' }),
 });
 
 export const verifyOtpSchema = z.object({

@@ -147,6 +147,9 @@ model User {
   locale         Locale   @default(ru)
   organizationId String?  @map("organization_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Personal data consent from the /register form (UC-1), set by the server clock.
+  // NULL for staff and for students registered before consent was stored.
+  consentAcceptedAt DateTime? @map("consent_accepted_at") @db.Timestamptz(6)
 
   organization    Organization?   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   student         Student?

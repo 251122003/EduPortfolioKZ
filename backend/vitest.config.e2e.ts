@@ -8,6 +8,13 @@ export default defineConfig(({ mode }) => ({
     root: './',
     include: ['**/*.e2e-spec.ts'],
     // E2E tests talk to the real database, so they need DATABASE_URL from backend/.env.
-    env: loadEnv(mode, process.cwd(), ''),
+    // Very high rate limits: all requests come from one IP and must not get 429.
+    // test/rate-limit.e2e-spec.ts lowers them to test the limit itself.
+    env: {
+      ...loadEnv(mode, process.cwd(), ''),
+      RATE_LIMIT_DEFAULT: '100000',
+      RATE_LIMIT_STRICT: '100000',
+      RATE_LIMIT_SMS: '100000',
+    },
   },
 }));

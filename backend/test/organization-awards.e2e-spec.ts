@@ -1,9 +1,8 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import argon2 from 'argon2';
 import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
-import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { SMS_SENDER } from '../src/auth/sms/sms-sender.js';
@@ -57,7 +56,7 @@ function cookieFrom(response: request.Response): string {
 }
 
 describe('Organization events and awards (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let crypto: IdentityCrypto;
   let passwordHash: string;
@@ -69,7 +68,7 @@ describe('Organization events and awards (e2e)', () => {
       .overrideProvider(SMS_SENDER)
       .useValue(sms)
       .compile();
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);

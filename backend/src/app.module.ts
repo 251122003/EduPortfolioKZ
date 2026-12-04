@@ -1,10 +1,12 @@
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
 import { AuthModule } from './auth/auth.module.js';
 import { AwardsModule } from './awards/awards.module.js';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter.js';
 import { IdentityModule } from './common/identity/identity.module.js';
+import { loadRateLimits, RATE_LIMIT_TTL_MS } from './common/rate-limit/rate-limit.js';
 import { HealthModule } from './health/health.module.js';
 import { OrganizationAwardsModule } from './organization-awards/organization-awards.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -14,6 +16,11 @@ import { PrismaModule } from './prisma/prisma.module.js';
 // so e2e tests built from AppModule get them too.
 @Module({
   imports: [
+    // Per-IP limit on every route; stricter ones are set on auth routes (common/rate-limit).
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: RATE_LIMIT_TTL_MS, limit: () => loadRateLimits().default }],
+      errorMessage: 'Too many requests, try again later',
+    }),
     PrismaModule,
     IdentityModule,
     HealthModule,
@@ -21,7 +28,10 @@ import { PrismaModule } from './prisma/prisma.module.js';
     AwardsModule,
     OrganizationAwardsModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

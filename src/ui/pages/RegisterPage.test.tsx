@@ -27,7 +27,7 @@ function type(label: string | RegExp, value: string): void {
 }
 
 function fillValidForm(): void {
-  type('ИИН', '080101500123');
+  type('ИИН', '080101500125');
   type('Фамилия', ' Иванов ');
   type('Имя', 'Иван');
   type('Отчество', 'Иванович');
@@ -70,6 +70,42 @@ describe('RegisterPage', () => {
     expect(authApi.registerStudent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['080101500123', 'wrong check digit'],
+    ['080101000125', 'digit 7 is 0'],
+    ['080231500125', '31 February'],
+  ])('rejects the IIN %s (%s) under the field and does not call the API', (iin) => {
+    renderAt('/register');
+    fillValidForm();
+    type('ИИН', iin);
+    fireEvent.click(submitButton());
+
+    const field = screen.getByLabelText('ИИН');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(/Проверьте ИИН: такого номера не существует/);
+    expect(field).toHaveFocus();
+    expect(authApi.registerStudent).not.toHaveBeenCalled();
+  });
+
+  it('sends the form once the IIN is fixed', async () => {
+    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    renderAt('/register');
+    fillValidForm();
+    type('ИИН', '080101500123');
+    fireEvent.click(submitButton());
+    expect(authApi.registerStudent).not.toHaveBeenCalled();
+
+    type('ИИН', '080101500125');
+    fireEvent.click(submitButton());
+
+    await waitFor(() =>
+      expect(authApi.registerStudent).toHaveBeenCalledWith(
+        expect.objectContaining({ iin: '080101500125' }),
+      ),
+    );
+    expect(screen.getByLabelText('ИИН')).not.toHaveAttribute('aria-invalid');
+  });
+
   it('does not send the form without consent', () => {
     renderAt('/register');
     fillValidForm();
@@ -88,7 +124,7 @@ describe('RegisterPage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/register/otp'));
     expect(authApi.registerStudent).toHaveBeenCalledWith({
-      iin: '080101500123',
+      iin: '080101500125',
       fullName: 'Иванов Иван Иванович',
       phone: '+7 701 234 56 78',
       password: 'secret123',

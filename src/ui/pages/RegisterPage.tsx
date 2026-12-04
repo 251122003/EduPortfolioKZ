@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { registerStudent } from '../../api/auth';
 import { ApiError } from '../../api/http';
 import { errorText, t } from '../../i18n';
+import { checkIin, type IinCheck, normalizeIin } from '../../validation/iin';
 import { CheckboxField, FormAlert, FormField, SubmitButton } from '../components/FormField';
 import { PageTitle } from '../components/PageTitle';
 
@@ -45,10 +46,16 @@ export interface OtpPageState {
   otpId: string;
 }
 
-// Format checks only. The IIN check digit, birth date and phone operator are checked by the server.
+const iinErrors: Record<Exclude<IinCheck, 'ok'>, string> = {
+  format: t.register.iinInvalid,
+  invalid: t.register.iinNotExist,
+};
+
+// The IIN is checked as on the server (src/validation/iin.ts); the phone operator only by the server.
 function validate(values: RegisterValues): FieldErrors {
   const errors: FieldErrors = {};
-  if (!/^\d{12}$/.test(values.iin.trim())) errors.iin = t.register.iinInvalid;
+  const iinCheck = checkIin(values.iin);
+  if (iinCheck !== 'ok') errors.iin = iinErrors[iinCheck];
   if (values.lastName.trim() === '') errors.lastName = t.form.required;
   if (values.firstName.trim() === '') errors.firstName = t.form.required;
   const phoneDigits = values.phone.replace(/\D/g, '').length;
@@ -100,7 +107,7 @@ export function RegisterPage(): ReactElement {
     setSubmitting(true);
     try {
       const { otpId } = await registerStudent({
-        iin: values.iin.trim(),
+        iin: normalizeIin(values.iin),
         fullName: fullNameOf(values),
         phone: values.phone.trim(),
         password: values.password,

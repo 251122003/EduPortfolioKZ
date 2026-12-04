@@ -67,6 +67,7 @@ export const ru = {
     iin: 'ИИН',
     iinHint: '12 цифр, как в удостоверении личности',
     iinInvalid: 'ИИН должен состоять из 12 цифр',
+    iinNotExist: 'Проверьте ИИН: такого номера не существует',
     lastName: 'Фамилия',
     firstName: 'Имя',
     middleName: 'Отчество',

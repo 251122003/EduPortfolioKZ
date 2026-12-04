@@ -1,8 +1,7 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { randomInt } from 'node:crypto';
 import request from 'supertest';
-import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { SMS_SENDER } from '../src/auth/sms/sms-sender.js';
@@ -31,7 +30,7 @@ function syntheticPhone(): string {
 }
 
 describe('Student registration (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let crypto: IdentityCrypto;
   const sms = new InMemorySmsSender();
@@ -41,7 +40,7 @@ describe('Student registration (e2e)', () => {
       .overrideProvider(SMS_SENDER)
       .useValue(sms)
       .compile();
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);

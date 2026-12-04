@@ -1,9 +1,8 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import argon2 from 'argon2';
 import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
-import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import type { StudentAwardsResponse } from '../src/awards/awards.types.js';
@@ -49,7 +48,7 @@ function cookieFrom(response: request.Response): string {
 }
 
 describe('Student awards (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let crypto: IdentityCrypto;
   const run = randomUUID().slice(0, 8);
@@ -58,7 +57,7 @@ describe('Student awards (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);

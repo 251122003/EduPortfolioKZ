@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { SmsRateLimit, StrictRateLimit } from '../common/rate-limit/rate-limit.js';
 import { ZodValidationPipe } from '../common/validation/zod-validation.pipe.js';
 import {
   type LoginInput,
@@ -33,6 +34,7 @@ export class AuthController {
   ) {}
 
   @Post('register/student')
+  @SmsRateLimit()
   @HttpCode(HttpStatus.ACCEPTED)
   register(
     @Body(new ZodValidationPipe(registerStudentSchema)) body: RegisterStudentInput,
@@ -42,6 +44,7 @@ export class AuthController {
 
   /** Finishes registration and signs the student in (sequence diagram 2: 201 + Set-Cookie). */
   @Post('verify-otp')
+  @StrictRateLimit()
   @HttpCode(HttpStatus.CREATED)
   async verifyOtp(
     @Body(new ZodValidationPipe(verifyOtpSchema)) body: VerifyOtpRequest,
@@ -53,6 +56,7 @@ export class AuthController {
   }
 
   @Post('resend-otp')
+  @SmsRateLimit()
   @HttpCode(HttpStatus.ACCEPTED)
   resendOtp(
     @Body(new ZodValidationPipe(resendOtpSchema)) body: ResendOtpRequest,
@@ -61,6 +65,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @StrictRateLimit()
   @HttpCode(HttpStatus.OK)
   async login(
     @Body(new ZodValidationPipe(loginSchema)) body: LoginInput,

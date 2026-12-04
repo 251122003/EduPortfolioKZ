@@ -1,4 +1,3 @@
-import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import { existsSync } from 'node:fs';
@@ -8,8 +7,11 @@ import { join } from 'node:path';
 export const API_PREFIX = 'api';
 
 // Shared by main.ts and the e2e tests, so the tests call the same paths as the browser.
-export function configureApp(app: INestApplication): void {
+export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix(API_PREFIX);
+  // Render puts one proxy in front of the app: req.ip is the client from X-Forwarded-For
+  // (the entry that proxy added), so the per-IP rate limit counts each client separately.
+  app.set('trust proxy', 1);
 }
 
 /** Where the built frontend is: STATIC_DIR, or the repository's dist/ next to backend/. */

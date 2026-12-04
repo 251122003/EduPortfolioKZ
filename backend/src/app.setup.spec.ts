@@ -11,9 +11,15 @@ function fakeReq(method: string, path: string): Request {
 
 describe('configureApp', () => {
   it('puts every route under /api', () => {
-    const app = { setGlobalPrefix: vi.fn() };
+    const app = { setGlobalPrefix: vi.fn(), set: vi.fn() };
     configureApp(app as unknown as NestExpressApplication);
     expect(app.setGlobalPrefix).toHaveBeenCalledWith('api');
+  });
+
+  it('trusts exactly one proxy, so req.ip comes from X-Forwarded-For', () => {
+    const app = { setGlobalPrefix: vi.fn(), set: vi.fn() };
+    configureApp(app as unknown as NestExpressApplication);
+    expect(app.set).toHaveBeenCalledWith('trust proxy', 1);
   });
 });
 

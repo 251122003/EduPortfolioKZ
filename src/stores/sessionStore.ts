@@ -41,11 +41,22 @@ export const useSessionStore = create<SessionState>((set) => ({
     set({ loading: true, error: null });
     try {
       await authApi.login(body);
+    } catch (error) {
+      set({ user: null, loading: false, error: errorCode(error) });
+      return false;
+    }
+    try {
       const user = await authApi.getMe();
       set({ user, loading: false, checked: true });
       return true;
-    } catch (error) {
-      set({ user: null, loading: false, error: errorCode(error) });
+    } catch {
+      // The session cookie is already set: close it so the user is not left half signed in.
+      try {
+        await authApi.logout();
+      } catch {
+        // Nothing more to do; the user is shown the error and stays signed out in the client.
+      }
+      set({ user: null, loading: false, checked: true, error: 'PROFILE_LOAD_FAILED' });
       return false;
     }
   },

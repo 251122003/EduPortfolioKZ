@@ -28,8 +28,16 @@ const student: MeResponse = {
   organization: null,
 };
 
-function renderLogin(): ReturnType<typeof createMemoryRouter> {
-  const router = createMemoryRouter(routes, { initialEntries: ['/login'] });
+const organization: MeResponse = {
+  userId: 'u2',
+  role: 'organization',
+  locale: 'ru',
+  studentId: null,
+  organization: { id: 'o1', name: 'Школа №1', status: 'verified' },
+};
+
+function renderLogin(state?: unknown): ReturnType<typeof createMemoryRouter> {
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/login', state }] });
   render(<RouterProvider router={router} />);
   return router;
 }
@@ -96,17 +104,89 @@ describe('LoginPage', () => {
     expect(authApi.login).toHaveBeenCalledWith({ phone: '+7 701 234 56 78', password: 'secret123' });
   });
 
-  it('signs staff in with email as login', async () => {
+  it('signs organization staff in with email and opens the organization page', async () => {
     vi.mocked(authApi.login).mockResolvedValue({ userId: 'u2', role: 'organization' });
-    vi.mocked(authApi.getMe).mockResolvedValue({ ...student, role: 'organization', studentId: null });
+    vi.mocked(authApi.getMe).mockResolvedValue(organization);
     const router = renderLogin();
     fireEvent.click(staffTab());
     type('Email', ' org@example.kz ');
     type('Пароль', 'secret123');
     fireEvent.click(submitButton());
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/me'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Кабинет организации' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/org');
     expect(authApi.login).toHaveBeenCalledWith({ login: 'org@example.kz', password: 'secret123' });
+  });
+
+  it('sends an admin to the home page', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ userId: 'u3', role: 'admin' });
+    vi.mocked(authApi.getMe).mockResolvedValue({ ...organization, role: 'admin', organization: null });
+    const router = renderLogin();
+    fireEvent.click(staffTab());
+    type('Email', 'admin@example.kz');
+    type('Пароль', 'secret123');
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it('returns a student to the page they came from', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ userId: 'u1', role: 'student' });
+    vi.mocked(authApi.getMe).mockResolvedValue(student);
+    const router = renderLogin({ from: '/me' });
+    type('Телефон', '87012345678');
+    type('Пароль', 'secret123');
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/me'));
+  });
+
+  it('sends an organization to its own page even when it came from /me', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ userId: 'u2', role: 'organization' });
+    vi.mocked(authApi.getMe).mockResolvedValue(organization);
+    const router = renderLogin({ from: '/me' });
+    fireEvent.click(staffTab());
+    type('Email', 'org@example.kz');
+    type('Пароль', 'secret123');
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/org'));
+  });
+
+  it('shows a message and stays signed out when /auth/me fails', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ userId: 'u1', role: 'student' });
+    vi.mocked(authApi.getMe).mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'boom'));
+    vi.mocked(authApi.logout).mockResolvedValue(undefined);
+    const router = renderLogin();
+    type('Телефон', '87012345678');
+    type('Пароль', 'secret123');
+    fireEvent.click(submitButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить данные профиля');
+    expect(authApi.logout).toHaveBeenCalledOnce();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(useSessionStore.getState().user).toBeNull();
+    expect(submitButton()).toBeEnabled();
+    expect(screen.getByLabelText('Пароль')).toHaveValue('');
+  });
+
+  it.each([
+    [student, '/me'],
+    [organization, '/org'],
+  ])('redirects an already signed-in user from /login by role', async (user, path) => {
+    useSessionStore.setState({ user });
+    const router = renderLogin();
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
+    expect(authApi.login).not.toHaveBeenCalled();
+  });
+
+  it('waits for the session check before showing the form', () => {
+    useSessionStore.setState({ checked: false });
+    renderLogin();
+
+    expect(screen.getByText('Загрузка…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Войти' })).not.toBeInTheDocument();
   });
 
   it.each(['student', 'staff'])('shows one general message for 401 (%s tab)', async (tab) => {
@@ -161,5 +241,7 @@ describe('LoginPage', () => {
 
     resolve({ userId: 'u1', role: 'student' });
     await waitFor(() => expect(router.state.location.pathname).toBe('/me'));
+    expect(authApi.login).toHaveBeenCalledTimes(1);
+    expect(authApi.getMe).toHaveBeenCalledTimes(1);
   });
 });

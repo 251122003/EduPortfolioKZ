@@ -41,6 +41,15 @@ describe('routes', () => {
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
   });
 
+  it('/org shows the organization page to a signed-in user', () => {
+    useSessionStore.setState({
+      user: { userId: 'u2', role: 'organization', locale: 'ru', studentId: null, organization: null },
+    });
+    renderAt('/org');
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Кабинет организации' })).toBeInTheDocument();
+  });
+
   it('Logout clears the session and goes home', async () => {
     vi.mocked(authApi.logout).mockResolvedValue(undefined);
     useSessionStore.setState({

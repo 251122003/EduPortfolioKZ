@@ -57,6 +57,22 @@ describe('sessionStore', () => {
     expect(useSessionStore.getState()).toMatchObject({ user: null, error: 'INVALID_CREDENTIALS' });
   });
 
+  it('login closes the session when /auth/me fails', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ userId: 'u1', role: 'student' });
+    vi.mocked(authApi.getMe).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Network error'));
+    vi.mocked(authApi.logout).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Network error'));
+    const ok = await useSessionStore.getState().login({ phone: '+77001234567', password: 'secret123' });
+
+    expect(ok).toBe(false);
+    expect(authApi.logout).toHaveBeenCalledOnce();
+    expect(useSessionStore.getState()).toMatchObject({
+      user: null,
+      loading: false,
+      checked: true,
+      error: 'PROFILE_LOAD_FAILED',
+    });
+  });
+
   it('logout clears the user', async () => {
     vi.mocked(authApi.logout).mockResolvedValue(undefined);
     useSessionStore.setState({ user: me, checked: true });

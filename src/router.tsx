@@ -5,6 +5,7 @@ import { RequireAuth } from './ui/containers/RequireAuth';
 import { HomePage } from './ui/pages/HomePage';
 import { LoginPage } from './ui/pages/LoginPage';
 import { NotFoundPage } from './ui/pages/NotFoundPage';
+import { OrganizationPage } from './ui/pages/OrganizationPage';
 import { ProfilePage } from './ui/pages/ProfilePage';
 import { RegisterOtpPage } from './ui/pages/RegisterOtpPage';
 import { RegisterPage } from './ui/pages/RegisterPage';
@@ -21,7 +22,10 @@ export const routes: RouteObject[] = [
       { path: '/v/:token', element: <VerifyPage /> },
       {
         element: <RequireAuth />,
-        children: [{ path: '/me', element: <ProfilePage /> }],
+        children: [
+          { path: '/me', element: <ProfilePage /> },
+          { path: '/org', element: <OrganizationPage /> },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

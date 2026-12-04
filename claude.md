@@ -10,7 +10,7 @@ Read `docs/specifications.md` before changing behavior and `development.md` for 
 
 ## Stack constraints
 
-- Frontend: `frontend/`. Currently vanilla HTML/CSS/JS. From Week 4: React 19 + TypeScript + Vite + Tailwind CSS + Zustand.
+- Frontend: `src/` in the repository root (Vite config, `index.html` and `package.json` also in the root). React 19 + TypeScript + Vite + Tailwind CSS + Zustand.
 - Backend: `backend/`. Node.js 24 LTS with ES Modules (`import`/`export`, never `require`), NestJS 12, Zod, Prisma 7.
 - Database: PostgreSQL 18. Schema changes only through Prisma migrations, never by editing the database by hand.
 - Tests: Vitest. Do not add other frameworks or libraries without asking.

@@ -2,8 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from './api/auth';
+import { ApiError } from './api/http';
 import { routes } from './router';
 import { useSessionStore } from './stores/sessionStore';
+import type { MeResponse } from './types/api';
+
+const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null };
 
 vi.mock('./api/auth', () => ({
   login: vi.fn(),
@@ -62,5 +66,39 @@ describe('routes', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(authApi.logout).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Войти' })).toBeInTheDocument();
+  });
+
+  it('Logout that fails stays on the page and shows the error', async () => {
+    vi.mocked(authApi.logout).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Network error'));
+    useSessionStore.setState({ user: student });
+    const router = renderAt('/me');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи с сервером');
+    expect(router.state.location.pathname).toBe('/me');
+    expect(screen.getByRole('button', { name: 'Выйти' })).toBeEnabled();
+  });
+
+  it('Logout cannot be sent twice while the request runs', async () => {
+    let resolve: () => void = () => undefined;
+    vi.mocked(authApi.logout).mockReturnValue(
+      new Promise<void>((done) => {
+        resolve = done;
+      }),
+    );
+    useSessionStore.setState({ user: student });
+    const router = renderAt('/me');
+    const button = screen.getByRole('button', { name: 'Выйти' });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(button).toBeDisabled();
+    expect(authApi.logout).toHaveBeenCalledTimes(1);
+
+    resolve();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(authApi.logout).toHaveBeenCalledTimes(1);
   });
 });

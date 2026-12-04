@@ -37,7 +37,7 @@ describe('RequireAuth', () => {
     const router = renderAt('/me');
 
     expect(router.state.location.pathname).toBe('/me');
-    expect(screen.getByText('Загрузка…')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
   });
 
   it('opens /me for a signed-in user', async () => {

@@ -185,7 +185,7 @@ describe('LoginPage', () => {
     useSessionStore.setState({ checked: false });
     renderLogin();
 
-    expect(screen.getByText('Загрузка…')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
     expect(screen.queryByRole('button', { name: 'Войти' })).not.toBeInTheDocument();
   });
 

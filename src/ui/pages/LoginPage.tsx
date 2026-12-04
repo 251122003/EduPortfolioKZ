@@ -94,7 +94,13 @@ export function LoginPage(): ReactElement {
     setSubmitting(false);
   }
 
-  if (!checked) return <p className="text-ink/70">{t.common.loading}</p>;
+  if (!checked) {
+    return (
+      <p role="status" className="text-ink/70">
+        {t.common.loading}
+      </p>
+    );
+  }
   // Both a fresh sign-in and an already signed-in user who opens /login land here.
   if (user !== null) return <Navigate to={loginTargetFor(user.role, location.state)} replace />;
 

@@ -87,6 +87,21 @@ describe('ProfilePage', () => {
     expect(awardsApi.getMyAwards).toHaveBeenCalledTimes(2);
   });
 
+  it('"Повторить" sends one request even when clicked twice', async () => {
+    vi.mocked(awardsApi.getMyAwards)
+      .mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', 'Network error'))
+      .mockReturnValueOnce(new Promise(() => undefined));
+    renderProfile();
+
+    const retry = await screen.findByRole('button', { name: 'Повторить' });
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
+    expect(screen.queryByRole('button', { name: 'Повторить' })).not.toBeInTheDocument();
+    expect(awardsApi.getMyAwards).toHaveBeenCalledTimes(2);
+  });
+
   it('tells an organization or admin (403) that this is a student page', async () => {
     vi.mocked(awardsApi.getMyAwards).mockRejectedValue(new ApiError(403, 'FORBIDDEN', 'Forbidden'));
     renderProfile();

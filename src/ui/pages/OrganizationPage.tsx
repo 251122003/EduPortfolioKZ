@@ -2,6 +2,8 @@ import type { ReactElement } from 'react';
 import { t } from '../../i18n';
 import { useSessionStore } from '../../stores/sessionStore';
 import { PageTitle } from '../components/PageTitle';
+import { EventsContainer } from '../containers/EventsContainer';
+import { IssueAwardForm } from '../containers/IssueAwardForm';
 import { OrgAwardsContainer } from '../containers/OrgAwardsContainer';
 
 /** Organization area (UC-2). Opened only by the organization role (RequireRole in router.tsx). */
@@ -17,12 +19,28 @@ export function OrganizationPage(): ReactElement {
         {organization !== null && <p className="text-ink/70">{organization.name}</p>}
       </div>
       {verified ? (
-        <section aria-labelledby="org-awards-title" className="space-y-4">
-          <h2 id="org-awards-title" className="text-xl font-semibold">
-            {t.organization.awardsTitle}
-          </h2>
-          <OrgAwardsContainer />
-        </section>
+        <>
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <section aria-labelledby="org-events-title" className="space-y-4">
+              <h2 id="org-events-title" className="text-xl font-semibold">
+                {t.organization.eventsTitle}
+              </h2>
+              <EventsContainer />
+            </section>
+            <section aria-labelledby="org-issue-title" className="space-y-4">
+              <h2 id="org-issue-title" className="text-xl font-semibold">
+                {t.organization.issueTitle}
+              </h2>
+              <IssueAwardForm />
+            </section>
+          </div>
+          <section aria-labelledby="org-awards-title" className="space-y-4">
+            <h2 id="org-awards-title" className="text-xl font-semibold">
+              {t.organization.awardsTitle}
+            </h2>
+            <OrgAwardsContainer />
+          </section>
+        </>
       ) : (
         <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
           {t.organization.notVerified}

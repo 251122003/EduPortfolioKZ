@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   // backend/ has its own linter (oxlint, `npm run lint` inside backend/).
-  globalIgnores(['dist', 'coverage', 'backend']),
+  globalIgnores(['dist', 'coverage', 'backend', 'playwright-report', 'test-results']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

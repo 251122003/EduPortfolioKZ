@@ -197,8 +197,8 @@ Priority: **Must** = needed for the MVP demo; **Should** = planned for the MVP, 
 |---|---|---|---|
 | FR-1 | The system shall accept an organization registration request with name, 12-digit BIN, type and contact, and store it with status `pending`. | Must | API test |
 | FR-2 | The system shall let only an Admin change an organization's status to `verified`, `rejected` or `suspended`, and shall reject event and award creation (403) from any organization that is not `verified`. | Must | API test |
-| FR-3 | The system shall let a verified organization create an event with title, date, level (`school`, `district`, `regional`, `national`, `international`) and subject. | Must | API test |
-| FR-4 | The system shall let a verified organization add an award to its own event with participant IIN, full name, phone, place, type (`diploma` / `certificate`) and document number, and shall reject a document number that already exists in the same organization (409). | Must | API test + DB unique constraint |
+| FR-3 | The system shall let a verified organization create an event with title, date, level (`school`, `district`, `regional`, `national`, `international`) and subject. | Must | API test + browser e2e |
+| FR-4 | The system shall let a verified organization add an award to its own event with participant IIN, full name, phone, place, type (`diploma` / `certificate`) and document number, and shall reject a document number that already exists in the same organization (409). | Must | API test + DB unique constraint + browser e2e |
 | FR-5 | The system shall let an organization edit place, document number or event title of its own award, set the award status to `corrected`, and write the change to the audit log. | Should | API test |
 | FR-6 | The system shall route a change of IIN, a revocation or a merge of duplicates through a change request that takes effect only after Admin approval. | Should | API test |
 
@@ -372,6 +372,7 @@ The browser calls the API only under the **`/api`** prefix on its own origin (fo
   - Errors: 422 `VALIDATION_ERROR` puts "check this field" under every field named in the server message (`field: problem; ...`, only the names are read; the param `id` means the event), or the general text when no field is known; 409 `AWARD_EXISTS` is shown under the document number; 409 `PARTICIPANT_DATA_MISMATCH` ("a participant with this IIN exists, but the name or phone differ"), 404 `NOT_FOUND` ("event not found"), 403 `ORGANIZATION_NOT_VERIFIED` and other codes are shown above the button. The entered data stays after an error.
   - After 201 the form shows "award issued", clears every field except the chosen event, moves the focus to the IIN and reloads `GET /api/awards`. Both submit buttons are disabled while their request runs and a second submit is ignored. IIN and phone are kept only in the form, never in a store or a log.
   - Known limitation: an event cannot be edited or deleted (the API has only `POST /events` and `GET /events`).
+  - Browser e2e test (`e2e/org-award.spec.ts`, Playwright, Chromium, `npm run test:e2e:web`): the seed organization logs in, creates an event, issues an award to a seed student and finds it in "Issued awards", also after a reload. Event title and document number are unique per run. It runs against the local backend and frontend and is not part of `npm test`.
 - While the session is being checked (`GET /api/auth/me` after the page opens), protected pages (`/me`, `/org`) show "loading" (`RequireAuth`) and decide about the redirect only after the check.
 - The header link "My profile" is shown to students only.
 - `/login` has two tabs: "Student" (phone + password) and "Organization / admin" (email + password). Any 401 shows one text, "wrong login or password".

@@ -77,6 +77,21 @@ async function main(): Promise<void> {
       },
     });
 
+    // 2b. Organization waiting for admin verification (BE-09 demo). No staff account.
+    // An existing row is left as it is: once the admin has verified it, the seed does not
+    // put it back to pending (a status change without an audit entry would break the rules).
+    const pendingOrganization = await prisma.organization.upsert({
+      where: { bin: '260140000002' },
+      update: {},
+      create: {
+        name: 'Demo Pending School',
+        bin: '260140000002',
+        type: 'school',
+        status: 'pending',
+        contact: 'contact@pending-school.test',
+      },
+    });
+
     // 3. Unclaimed student records, the way an organization creates them in UC-2
     const students = [];
     for (const demo of STUDENTS) {
@@ -167,7 +182,8 @@ async function main(): Promise<void> {
     console.log('Seed finished.');
     console.log(`  admin:        ${admin.login}`);
     console.log(`  organization: ${orgUser.login} (${organization.name})`);
-    console.log(`  students:     ${students.length}, awards created now: ${created}`);
+    console.log(`  pending org:  ${pendingOrganization.name} (${pendingOrganization.status})`);
+    console.log(`  students:    ${students.length}, awards created now: ${created}`);
     console.log(`  password for both accounts: ${DEMO_PASSWORD} (local demo data only)`);
   } finally {
     await prisma.$disconnect();

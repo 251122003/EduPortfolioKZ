@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EduPortfolioKZ: панель администратора (макет FE-03)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#F5F6F3;--text:#14212B;--blue:#1B5E9E;--muted:#5B6B77;--line:#DADFD8;--card:#fff;
+--ok:#1E7B3C;--ok-bg:#E3F2E8;--warn:#8A6100;--warn-bg:#FBF0CC;--bad:#A12626;--bad-bg:#F8E1E1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;line-height:1.5}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:960px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.logo{font-weight:700;color:var(--blue);font-size:18px}
+.right{display:flex;gap:12px;align-items:center}
+.lang{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.lang button{border:0;background:none;padding:0 12px;min-height:44px;font:inherit;font-weight:600;color:var(--muted)}
+.lang button[aria-pressed=true]{background:var(--blue);color:#fff}
+.out{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none;font:inherit;color:var(--text)}
+main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
+h1{margin:0 0 4px;font-size:28px}
+.sub{margin:0 0 20px;color:var(--muted)}
+.sum{display:flex;gap:24px;margin-bottom:20px;font-size:15px}
+.sum b{font-size:22px;display:block}
+#msg{margin:0 0 16px;padding:12px 14px;border-radius:8px;background:var(--ok-bg);color:var(--ok);font-weight:500}
+#msg[hidden]{display:none}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.name{font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:14px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.pending{background:var(--warn-bg);color:var(--warn)}
+.verified{background:var(--ok-bg);color:var(--ok)}
+.rejected{background:var(--bad-bg);color:var(--bad)}
+.act{display:flex;gap:12px;align-items:center}
+.primary{min-height:44px;padding:0 20px;border:0;border-radius:8px;background:var(--blue);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.primary:disabled{opacity:.6;cursor:default}
+.note{color:var(--muted);font-size:14px}
+.legend{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (max-width:480px){.act,.primary{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <span class="logo">EduPortfolioKZ</span>
+    <div class="right">
+      <div class="lang" role="group" aria-label="Язык интерфейса">
+        <button type="button" aria-pressed="false">ҚАЗ</button>
+        <button type="button" aria-pressed="true">РУС</button>
+      </div>
+      <button type="button" class="out">Выйти</button>
+    </div>
+  </div>
+</header>
+<main>
+  <h1>Организации</h1>
+  <p class="sub">Подтвердите организацию, чтобы она могла выдавать награды.</p>
+  <div class="sum">
+    <div><b id="n-pending">1</b>ожидают проверки</div>
+    <div><b id="n-ok">2</b>подтверждены</div>
+  </div>
+  <p id="msg" role="status" hidden></p>
+  <ul id="list">
+    <li id="org-1">
+      <div>
+        <div class="name">Demo Pending School</div>
+        <div class="meta">Добавлена 04.12.2026</div>
+      </div>
+      <div class="act">
+        <span class="badge pending">Ожидает проверки</span>
+        <button type="button" class="primary" data-org="org-1">Подтвердить</button>
+      </div>
+    </li>
+    <li>
+      <div>
+        <div class="name">Demo Organization</div>
+        <div class="meta">Добавлена 24.11.2026</div>
+      </div>
+      <div class="act"><span class="badge verified">Подтверждена</span></div>
+    </li>
+    <li>
+      <div>
+        <div class="name">Школа-лицей №15, Алматы</div>
+        <div class="meta">Добавлена 20.11.2026</div>
+      </div>
+      <div class="act">
+        <span class="badge rejected">Отклонена</span>
+        <span class="note">Действий нет</span>
+      </div>
+    </li>
+  </ul>
+  <p class="legend">Макет FE-03. Состояния страницы: загрузка, пусто («Организаций пока нет»), ошибка с кнопкой «Повторить», успех после подтверждения. Кнопка отключается на время запроса. Статус меняется только с «Ожидает проверки» на «Подтверждена». Тексты берутся из ru.ts и kk.ts.</p>
+</main>
+<script>
+document.querySelector('[data-org]').addEventListener('click', function (e) {
+  var btn = e.currentTarget, row = document.getElementById(btn.dataset.org);
+  btn.disabled = true;
+  btn.textContent = 'Подтверждаем…';
+  setTimeout(function () {
+    row.querySelector('.badge').className = 'badge verified';
+    row.querySelector('.badge').textContent = 'Подтверждена';
+    btn.remove();
+    document.getElementById('n-pending').textContent = '0';
+    document.getElementById('n-ok').textContent = '3';
+    var m = document.getElementById('msg');
+    m.textContent = 'Организация «Demo Pending School» подтверждена.';
+    m.hidden = false;
+  }, 600);
+});
+</script>
+</body>
+</html>

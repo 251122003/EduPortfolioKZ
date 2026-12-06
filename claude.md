@@ -21,7 +21,7 @@ Read `docs/specifications.md` before changing behavior and `development.md` for 
 - Explicit return types on exported functions.
 - Types for API payloads live in one shared place and are reused by client and server.
 - `const` by default, no `var`, no unused variables or imports.
-- Formatting: Prettier, 2 spaces, single quotes, semicolons. ESLint must pass.
+- Formatting: Prettier, 2 spaces, single quotes, semicolons. ESLint in the frontend, oxlint in the backend.
 
 ## Architecture rules
 

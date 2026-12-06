@@ -13,6 +13,11 @@ export const kk: Messages = {
     login: 'Кіру',
     logout: 'Шығу',
     mainLabel: 'Негізгі навигация',
+    language: 'Интерфейс тілі',
+  },
+  languages: {
+    kk: 'ҚАЗ',
+    ru: 'РУС',
   },
   home: {
     title: 'Студенттің барлық дипломы мен сертификаты бір жерде',

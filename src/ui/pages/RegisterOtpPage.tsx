@@ -2,7 +2,7 @@ import { type FormEvent, type ReactElement, useEffect, useRef, useState } from '
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { resendOtp, verifyOtp } from '../../api/auth';
 import { ApiError } from '../../api/http';
-import { errorText, t } from '../../i18n';
+import { errorText, getT, useT } from '../../i18n';
 import { useSessionStore } from '../../stores/sessionStore';
 import { FormAlert, FormField, SubmitButton } from '../components/FormField';
 import { PageTitle } from '../components/PageTitle';
@@ -21,12 +21,13 @@ function otpIdFrom(state: unknown): string | null {
 function messageFor(error: unknown): string {
   if (!(error instanceof ApiError)) return errorText('UNKNOWN');
   if (error.code === 'OTP_INVALID' && error.attemptsLeft !== undefined) {
-    return t.otp.attemptsLeft(error.attemptsLeft);
+    return getT().otp.attemptsLeft(error.attemptsLeft);
   }
   return errorText(error.code);
 }
 
 export function RegisterOtpPage(): ReactElement {
+  const t = useT();
   const location = useLocation();
   const initialOtpId = otpIdFrom(location.state);
 
@@ -45,6 +46,7 @@ export function RegisterOtpPage(): ReactElement {
 }
 
 function OtpForm({ initialOtpId }: { initialOtpId: string }): ReactElement {
+  const t = useT();
   const navigate = useNavigate();
   const loadMe = useSessionStore((state) => state.loadMe);
   const [otpId, setOtpId] = useState(initialOtpId);

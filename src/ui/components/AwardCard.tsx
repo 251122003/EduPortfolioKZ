@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { subjectText, t } from '../../i18n';
+import { subjectText, useT } from '../../i18n';
 import type { StudentAward } from '../../types/api';
 import { awardTitle, formatDate } from '../format';
 import { Detail, StatusBadge } from './AwardParts';
@@ -10,6 +10,7 @@ interface AwardCardProps {
 
 /** One award of the student. Revoked awards are muted and show the reason when there is one. */
 export function AwardCard({ award }: AwardCardProps): ReactElement {
+  const t = useT();
   const revoked = award.status === 'revoked';
   const titleId = `award-${award.id}-title`;
 

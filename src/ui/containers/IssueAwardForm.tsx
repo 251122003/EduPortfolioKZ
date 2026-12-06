@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactElement, useRef, useState } from 'react';
 import { ApiError } from '../../api/http';
 import { validationFields } from '../../api/validationFields';
-import { errorText, t } from '../../i18n';
+import { errorText, getT, useT } from '../../i18n';
 import { useEventsStore } from '../../stores/eventsStore';
 import { useOrganizationStore } from '../../stores/organizationStore';
 import type { AwardTypeName, OrganizationEvent } from '../../types/api';
@@ -35,19 +35,28 @@ const emptyValues: Omit<AwardValues, 'eventId'> = {
 };
 
 const awardTypes: readonly AwardTypeName[] = ['diploma', 'certificate'];
-const typeOptions = awardTypes.map((type) => ({ value: type, label: t.awards.type[type] }));
+function typeOptions(): { value: AwardTypeName; label: string }[] {
+  const t = getT();
+  return awardTypes.map((type) => ({ value: type, label: t.awards.type[type] }));
+}
 
-const iinErrors: Record<Exclude<IinCheck, 'ok'>, string> = {
-  format: t.register.iinInvalid,
-  invalid: t.register.iinNotExist,
-};
+function iinErrors(): Record<Exclude<IinCheck, 'ok'>, string> {
+  const t = getT();
+  return {
+    format: t.register.iinInvalid,
+    invalid: t.register.iinNotExist,
+  };
+}
 
 /** Errors that a retry cannot fix: the role or the organization status is wrong. */
-const fixedErrorText: Partial<Record<string, string>> = {
-  ORGANIZATION_NOT_VERIFIED: t.organization.notVerified,
-  FORBIDDEN: t.organization.forbidden,
-  NOT_FOUND: t.organization.eventNotFound,
-};
+function fixedErrorText(): Partial<Record<string, string>> {
+  const t = getT();
+  return {
+    ORGANIZATION_NOT_VERIFIED: t.organization.notVerified,
+    FORBIDDEN: t.organization.forbidden,
+    NOT_FOUND: t.organization.eventNotFound,
+  };
+}
 
 // The SMALLINT column of the server: 1 to 32767.
 const MAX_PLACE = 32767;
@@ -70,10 +79,11 @@ function parsePlace(text: string): number | null | undefined {
 }
 
 function validate(values: AwardValues): FieldErrors {
+  const t = getT();
   const errors: FieldErrors = {};
   if (values.eventId === '') errors.eventId = t.form.required;
   const iinCheck = checkIin(values.iin);
-  if (iinCheck !== 'ok') errors.iin = iinErrors[iinCheck];
+  if (iinCheck !== 'ok') errors.iin = iinErrors()[iinCheck];
   if (values.fullName.trim() === '') errors.fullName = t.form.required;
   const phoneDigits = values.phone.replace(/\D/g, '').length;
   if (phoneDigits !== 10 && phoneDigits !== 11) errors.phone = t.organization.phoneInvalid;
@@ -91,6 +101,7 @@ function focusFirst(errors: FieldErrors): boolean {
 
 /** Field errors from a failed request, or null when the error belongs to the whole form. */
 function serverFieldErrors(error: unknown): FieldErrors | null {
+  const t = getT();
   if (!(error instanceof ApiError)) return null;
   if (error.code === 'AWARD_EXISTS') return { documentNumber: errorText('AWARD_EXISTS') };
   if (error.code !== 'VALIDATION_ERROR') return null;
@@ -104,6 +115,7 @@ function serverFieldErrors(error: unknown): FieldErrors | null {
 
 /** "Issue an award" (UC-2): needs the events loaded by EventsContainer. */
 export function IssueAwardForm(): ReactElement | null {
+  const t = useT();
   const events = useEventsStore((state) => state.events);
   const eventsError = useEventsStore((state) => state.error);
 
@@ -130,6 +142,7 @@ export function IssueAwardForm(): ReactElement | null {
 }
 
 function AwardForm({ events }: { events: OrganizationEvent[] }): ReactElement {
+  const t = useT();
   const issueAward = useOrganizationStore((state) => state.issueAward);
   const [values, setValues] = useState<AwardValues>({ eventId: events[0].id, ...emptyValues });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -185,7 +198,7 @@ function AwardForm({ events }: { events: OrganizationEvent[] }): ReactElement {
         focusFirst(fields);
       } else {
         const code = error instanceof ApiError ? error.code : 'UNKNOWN';
-        setFormError(fixedErrorText[code] ?? errorText(code));
+        setFormError(fixedErrorText()[code] ?? errorText(code));
       }
     } finally {
       inFlight.current = false;
@@ -251,7 +264,7 @@ function AwardForm({ events }: { events: OrganizationEvent[] }): ReactElement {
           id={fieldId('type')}
           label={t.organization.issueType}
           error={fieldErrors.type}
-          options={typeOptions}
+          options={typeOptions()}
           value={values.type}
           onChange={(event) => {
             const type = awardTypes.find((item) => item === event.target.value) ?? 'diploma';

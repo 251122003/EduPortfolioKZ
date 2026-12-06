@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 import type { OrganizationAward } from '../../types/api';
 import { awardTitle, formatDate, formatTimestampDate } from '../format';
 import { Detail, StatusBadge } from './AwardParts';
@@ -10,6 +10,7 @@ interface OrgAwardCardProps {
 
 /** One award issued by the organization. Revoked awards are muted. */
 export function OrgAwardCard({ award }: OrgAwardCardProps): ReactElement {
+  const t = useT();
   const revoked = award.status === 'revoked';
   const titleId = `org-award-${award.id}-title`;
 

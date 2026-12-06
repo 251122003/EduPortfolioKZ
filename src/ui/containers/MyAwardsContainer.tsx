@@ -1,11 +1,12 @@
 import { type ReactElement, useEffect } from 'react';
-import { errorText, t } from '../../i18n';
+import { errorText, useT } from '../../i18n';
 import { useAwardsStore } from '../../stores/awardsStore';
 import { AwardCard } from '../components/AwardCard';
 import { AwardsSummary } from '../components/AwardsSummary';
 
 /** Loads the student's awards and shows loading, error, empty or the list. */
 export function MyAwardsContainer(): ReactElement {
+  const t = useT();
   const awards = useAwardsStore((state) => state.awards);
   const error = useAwardsStore((state) => state.error);
   const load = useAwardsStore((state) => state.load);

@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { errorText, t } from '../../i18n';
+import { errorText, useT } from '../../i18n';
+import type { Language } from '../../stores/languageStore';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface HeaderProps {
   isLoggedIn: boolean;
@@ -10,19 +12,37 @@ interface HeaderProps {
   /** Error code of a failed logout; null when there is nothing to show. */
   error: string | null;
   onLogout: () => void;
+  language: Language;
+  onLanguageChange: (language: Language) => void;
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
   `text-sm font-medium hover:text-primary ${isActive ? 'text-primary' : 'text-ink/80'}`;
 
-export function Header({ isLoggedIn, showProfile, busy, error, onLogout }: HeaderProps): ReactElement {
+export function Header({
+  isLoggedIn,
+  showProfile,
+  busy,
+  error,
+  onLogout,
+  language,
+  onLanguageChange,
+}: HeaderProps): ReactElement {
+  const t = useT();
   return (
     <header className="border-b border-ink/10 bg-white">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+      {/* Phones: logo and language on the first row, navigation on the second. From 640 px: one row. */}
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4">
         <Link to="/" className="text-lg font-bold text-primary">
           {t.appName}
         </Link>
-        <nav aria-label={t.nav.mainLabel} className="flex items-center gap-6">
+        <div className="sm:order-last">
+          <LanguageSwitcher language={language} onChange={onLanguageChange} />
+        </div>
+        <nav
+          aria-label={t.nav.mainLabel}
+          className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto sm:w-auto sm:gap-x-6"
+        >
           <NavLink to="/" end className={navLinkClass}>
             {t.nav.home}
           </NavLink>

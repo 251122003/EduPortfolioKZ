@@ -1,20 +1,26 @@
 import { type FormEvent, type ReactElement, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/http';
 import { validationFields } from '../../api/validationFields';
-import { errorText, subjectText, t } from '../../i18n';
+import { errorText, getT, subjectText, useT } from '../../i18n';
 import { useEventsStore } from '../../stores/eventsStore';
 import type { CreateEventRequest, EventLevelName } from '../../types/api';
 import { formatDate } from '../format';
 import { FormAlert, FormField, SelectField, SubmitButton } from '../components/FormField';
 
 /** Errors that a retry cannot fix: the role or the organization status is wrong. */
-const noRetryText: Partial<Record<string, string>> = {
-  ORGANIZATION_NOT_VERIFIED: t.organization.notVerified,
-  FORBIDDEN: t.organization.forbidden,
-};
+function noRetryText(): Partial<Record<string, string>> {
+  const t = getT();
+  return {
+    ORGANIZATION_NOT_VERIFIED: t.organization.notVerified,
+    FORBIDDEN: t.organization.forbidden,
+  };
+}
 
 const levels: readonly EventLevelName[] = ['school', 'district', 'regional', 'national', 'international'];
-const levelOptions = levels.map((level) => ({ value: level, label: t.awards.levels[level] }));
+function levelOptions(): { value: EventLevelName; label: string }[] {
+  const t = getT();
+  return levels.map((level) => ({ value: level, label: t.awards.levels[level] }));
+}
 
 type EventField = keyof CreateEventRequest;
 type FieldErrors = Partial<Record<EventField, string>>;
@@ -29,6 +35,7 @@ function isEventField(name: string): name is EventField {
 }
 
 function validate(values: CreateEventRequest): FieldErrors {
+  const t = getT();
   const errors: FieldErrors = {};
   if (values.title.trim() === '') errors.title = t.form.required;
   if (values.date === '') errors.date = t.form.required;
@@ -60,12 +67,13 @@ export function EventsContainer(): ReactElement {
 }
 
 function EventsList(): ReactElement {
+  const t = useT();
   const events = useEventsStore((state) => state.events);
   const loading = useEventsStore((state) => state.loading);
   const error = useEventsStore((state) => state.error);
   const loadEvents = useEventsStore((state) => state.loadEvents);
 
-  const fixedText = error === null ? undefined : noRetryText[error];
+  const fixedText = error === null ? undefined : noRetryText()[error];
   if (fixedText !== undefined) {
     return (
       <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
@@ -119,6 +127,7 @@ function EventsList(): ReactElement {
 }
 
 function CreateEventForm(): ReactElement {
+  const t = useT();
   const createEvent = useEventsStore((state) => state.createEvent);
   const [values, setValues] = useState<CreateEventRequest>(emptyValues);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -165,7 +174,7 @@ function CreateEventForm(): ReactElement {
         setFieldErrors(serverErrors);
         focusFirst(serverErrors);
       } else {
-        setFormError(noRetryText[code] ?? errorText(code));
+        setFormError(noRetryText()[code] ?? errorText(code));
       }
     } finally {
       inFlight.current = false;
@@ -206,7 +215,7 @@ function CreateEventForm(): ReactElement {
           id={fieldId('level')}
           label={t.organization.eventLevel}
           error={fieldErrors.level}
-          options={levelOptions}
+          options={levelOptions()}
           value={values.level}
           onChange={(event) => {
             const level = levels.find((item) => item === event.target.value) ?? 'school';

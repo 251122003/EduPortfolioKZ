@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 import { PageTitle } from '../components/PageTitle';
 import { MyAwardsContainer } from '../containers/MyAwardsContainer';
 
@@ -19,6 +19,7 @@ function needsGuardianConsent(state: unknown): boolean {
 }
 
 export function ProfilePage(): ReactElement {
+  const t = useT();
   const location = useLocation();
 
   return (

@@ -1,6 +1,6 @@
 import { type FormEvent, type KeyboardEvent, type ReactElement, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { errorText, t } from '../../i18n';
+import { errorText, getT, useT } from '../../i18n';
 import { loginTargetFor } from '../../routing/loginTarget';
 import { useSessionStore } from '../../stores/sessionStore';
 import type { LoginRequest } from '../../types/api';
@@ -15,13 +15,17 @@ interface LoginErrors {
   password?: string;
 }
 
-const tabLabel: Record<LoginTab, string> = {
-  student: t.login.studentTab,
-  staff: t.login.staffTab,
-};
+function tabLabel(): Record<LoginTab, string> {
+  const t = getT();
+  return {
+    student: t.login.studentTab,
+    staff: t.login.staffTab,
+  };
+}
 
 // FR-25: a student signs in by phone, organization staff and admins by email.
 function validate(tab: LoginTab, login: string, password: string): LoginErrors {
+  const t = getT();
   const errors: LoginErrors = {};
   if (tab === 'student') {
     const digits = login.replace(/\D/g, '').length;
@@ -38,6 +42,7 @@ function bodyFor(tab: LoginTab, login: string, password: string): LoginRequest {
 }
 
 export function LoginPage(): ReactElement {
+  const t = useT();
   const location = useLocation();
   const user = useSessionStore((state) => state.user);
   const checked = useSessionStore((state) => state.checked);
@@ -122,7 +127,7 @@ export function LoginPage(): ReactElement {
               onKeyDown={handleTabKey}
               className="rounded-md px-3 py-2 text-sm font-medium text-ink/70 aria-selected:bg-white aria-selected:text-ink aria-selected:shadow-sm"
             >
-              {tabLabel[item]}
+              {tabLabel()[item]}
             </button>
           ))}
         </div>

@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 import { PageTitle } from '../components/PageTitle';
 
 export function NotFoundPage(): ReactElement {
+  const t = useT();
   return (
     <section className="space-y-4">
       <PageTitle>{t.pages.notFound}</PageTitle>

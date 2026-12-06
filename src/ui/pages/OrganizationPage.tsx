@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 import { useSessionStore } from '../../stores/sessionStore';
 import { PageTitle } from '../components/PageTitle';
 import { EventsContainer } from '../containers/EventsContainer';
@@ -8,6 +8,7 @@ import { OrgAwardsContainer } from '../containers/OrgAwardsContainer';
 
 /** Organization area (UC-2). Opened only by the organization role (RequireRole in router.tsx). */
 export function OrganizationPage(): ReactElement {
+  const t = useT();
   const organization = useSessionStore((state) => state.user?.organization ?? null);
   // FR-2: the API refuses every request of an organization that is not verified, so do not call it.
   const verified = organization?.status === 'verified';

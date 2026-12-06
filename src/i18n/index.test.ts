@@ -1,5 +1,22 @@
-import { describe, expect, it } from 'vitest';
-import { errorText, subjectText } from './index';
+import { afterEach, describe, expect, it } from 'vitest';
+import { useLanguageStore } from '../stores/languageStore';
+import { errorText, getT, subjectText } from './index';
+
+describe('current language', () => {
+  afterEach(() => {
+    useLanguageStore.setState({ language: 'ru' });
+  });
+
+  it('gives Kazakh texts after the language is switched', () => {
+    useLanguageStore.setState({ language: 'kk' });
+
+    expect(getT().nav.login).toBe('Кіру');
+    expect(errorText('INVALID_CREDENTIALS')).toBe('Логин немесе құпиясөз қате');
+    expect(errorText('SOMETHING_NEW')).toBe('Бірдеңе дұрыс болмады. Қайта көріңіз');
+    expect(subjectText('mathematics')).toBe('Математика');
+    expect(subjectText('robotics')).toBe('robotics');
+  });
+});
 
 describe('errorText', () => {
   it('returns the text for a known code', () => {

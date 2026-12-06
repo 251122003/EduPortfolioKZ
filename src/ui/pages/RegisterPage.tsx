@@ -2,7 +2,8 @@ import { type FormEvent, type ReactElement, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { registerStudent } from '../../api/auth';
 import { ApiError } from '../../api/http';
-import { errorText, t } from '../../i18n';
+import { errorText, getT, useT } from '../../i18n';
+import { useLanguageStore } from '../../stores/languageStore';
 import { checkIin, type IinCheck, normalizeIin } from '../../validation/iin';
 import { CheckboxField, FormAlert, FormField, SubmitButton } from '../components/FormField';
 import { PageTitle } from '../components/PageTitle';
@@ -46,16 +47,20 @@ export interface OtpPageState {
   otpId: string;
 }
 
-const iinErrors: Record<Exclude<IinCheck, 'ok'>, string> = {
-  format: t.register.iinInvalid,
-  invalid: t.register.iinNotExist,
-};
+function iinErrors(): Record<Exclude<IinCheck, 'ok'>, string> {
+  const t = getT();
+  return {
+    format: t.register.iinInvalid,
+    invalid: t.register.iinNotExist,
+  };
+}
 
 // The IIN is checked as on the server (src/validation/iin.ts); the phone operator only by the server.
 function validate(values: RegisterValues): FieldErrors {
+  const t = getT();
   const errors: FieldErrors = {};
   const iinCheck = checkIin(values.iin);
-  if (iinCheck !== 'ok') errors.iin = iinErrors[iinCheck];
+  if (iinCheck !== 'ok') errors.iin = iinErrors()[iinCheck];
   if (values.lastName.trim() === '') errors.lastName = t.form.required;
   if (values.firstName.trim() === '') errors.firstName = t.form.required;
   const phoneDigits = values.phone.replace(/\D/g, '').length;
@@ -76,6 +81,8 @@ function fullNameOf(values: RegisterValues): string {
 const fieldId = (field: keyof RegisterValues): string => `register-${field}`;
 
 export function RegisterPage(): ReactElement {
+  const t = useT();
+  const language = useLanguageStore((state) => state.language);
   const navigate = useNavigate();
   const [values, setValues] = useState<RegisterValues>(emptyValues);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -111,7 +118,7 @@ export function RegisterPage(): ReactElement {
         fullName: fullNameOf(values),
         phone: values.phone.trim(),
         password: values.password,
-        locale: 'ru',
+        locale: language,
         // validate() stops the form without the checkbox, so consent is always true here.
         consent: true,
       });

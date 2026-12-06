@@ -11,6 +11,12 @@ export const ru = {
     login: 'Войти',
     logout: 'Выйти',
     mainLabel: 'Основная навигация',
+    language: 'Язык интерфейса',
+  },
+  // Language names are the same in both dictionaries: each is written in its own language.
+  languages: {
+    kk: 'ҚАЗ',
+    ru: 'РУС',
   },
   home: {
     title: 'Все дипломы и сертификаты студента в одном месте',

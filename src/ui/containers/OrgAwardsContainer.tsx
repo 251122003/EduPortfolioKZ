@@ -1,16 +1,20 @@
 import { type ReactElement, useEffect } from 'react';
-import { errorText, t } from '../../i18n';
+import { errorText, getT, useT } from '../../i18n';
 import { useOrganizationStore } from '../../stores/organizationStore';
 import { OrgAwardCard } from '../components/OrgAwardCard';
 
 /** Errors that a retry cannot fix: the role or the organization status is wrong. */
-const noRetryText: Partial<Record<string, string>> = {
-  ORGANIZATION_NOT_VERIFIED: t.organization.notVerified,
-  FORBIDDEN: t.organization.forbidden,
-};
+function noRetryText(): Partial<Record<string, string>> {
+  const t = getT();
+  return {
+    ORGANIZATION_NOT_VERIFIED: t.organization.notVerified,
+    FORBIDDEN: t.organization.forbidden,
+  };
+}
 
 /** Loads the organization's awards and shows loading, error, empty or the list. */
 export function OrgAwardsContainer(): ReactElement {
+  const t = useT();
   const awards = useOrganizationStore((state) => state.awards);
   const loading = useOrganizationStore((state) => state.loading);
   const error = useOrganizationStore((state) => state.error);
@@ -20,7 +24,7 @@ export function OrgAwardsContainer(): ReactElement {
     void loadAwards();
   }, [loadAwards]);
 
-  const fixedText = error === null ? undefined : noRetryText[error];
+  const fixedText = error === null ? undefined : noRetryText()[error];
   if (fixedText !== undefined) {
     return (
       <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">

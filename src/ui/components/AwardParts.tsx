@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 import type { StudentAward } from '../../types/api';
 
 type AwardStatus = StudentAward['status'];
@@ -12,6 +12,7 @@ const statusClass: Record<AwardStatus, string> = {
 
 /** Award status as text and color; shared by the student and organization award cards. */
 export function StatusBadge({ status }: { status: AwardStatus }): ReactElement {
+  const t = useT();
   return (
     <p className={`rounded-full px-3 py-1 text-sm font-medium ${statusClass[status]}`}>
       <span className="sr-only">{t.awards.statusLabel}: </span>

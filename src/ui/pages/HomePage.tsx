@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 
 export function HomePage(): ReactElement {
+  const t = useT();
   return (
     <div className="space-y-16">
       <section className="space-y-6 py-6">

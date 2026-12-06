@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 import { PageTitle } from './PageTitle';
 
 interface StubPageProps {
@@ -8,6 +8,7 @@ interface StubPageProps {
 
 /** Placeholder for pages that are not built yet. */
 export function StubPage({ title }: StubPageProps): ReactElement {
+  const t = useT();
   return (
     <section className="space-y-4">
       <PageTitle>{title}</PageTitle>

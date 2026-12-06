@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { t } from '../../i18n';
+import { useT } from '../../i18n';
 
 interface AwardsSummaryProps {
   total: number;
@@ -8,6 +8,7 @@ interface AwardsSummaryProps {
 }
 
 export function AwardsSummary({ total, valid }: AwardsSummaryProps): ReactElement {
+  const t = useT();
   return (
     <section aria-label={t.awards.summaryLabel}>
       <dl className="grid grid-cols-2 gap-4 sm:max-w-md">

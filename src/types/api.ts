@@ -13,3 +13,7 @@ export type {
   VerifyOtpRequest,
 } from '../../backend/src/auth/auth.types';
 export type { StudentAward, StudentAwardsResponse } from '../../backend/src/awards/awards.types';
+export type {
+  OrganizationAward,
+  OrganizationAwardsResponse,
+} from '../../backend/src/organization-awards/organization-awards.types';

@@ -1,4 +1,4 @@
-// All user-facing Russian text. A kk.ts with the same keys will be added later.
+// All user-facing Russian text. ru is the source of keys: kk.ts must have the same ones (type Messages).
 export const ru = {
   appName: 'EduPortfolio KZ',
   common: {
@@ -220,4 +220,12 @@ export const ru = {
   },
 } as const;
 
-export type Messages = typeof ru;
+/** Same shape as T, but every string literal widened to string, so another language fits. */
+type Widen<T> = T extends string
+  ? string
+  : T extends (...args: infer A) => infer R
+    ? (...args: A) => R
+    : { readonly [K in keyof T]: Widen<T[K]> };
+
+/** Shape of a dictionary: every language must have exactly the keys of ru. */
+export type Messages = Widen<typeof ru>;

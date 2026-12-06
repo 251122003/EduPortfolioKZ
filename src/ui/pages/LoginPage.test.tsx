@@ -20,6 +20,11 @@ vi.mock('../../api/awards', () => ({
   getMyAwards: () => Promise.resolve({ awards: [] }),
 }));
 
+vi.mock('../../api/admin', () => ({
+  getAdminOrganizations: () => Promise.resolve({ organizations: [] }),
+  verifyOrganization: vi.fn(),
+}));
+
 const student: MeResponse = {
   userId: 'u1',
   role: 'student',
@@ -118,7 +123,7 @@ describe('LoginPage', () => {
     expect(authApi.login).toHaveBeenCalledWith({ login: 'org@example.kz', password: 'secret123' });
   });
 
-  it('sends an admin to the home page', async () => {
+  it('sends an admin to the admin page', async () => {
     vi.mocked(authApi.login).mockResolvedValue({ userId: 'u3', role: 'admin' });
     vi.mocked(authApi.getMe).mockResolvedValue({ ...organization, role: 'admin', organization: null });
     const router = renderLogin();
@@ -127,7 +132,20 @@ describe('LoginPage', () => {
     type('Пароль', 'secret123');
     fireEvent.click(submitButton());
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Организации' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin');
+  });
+
+  it('returns an admin to /admin but not to a page of another role', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ userId: 'u3', role: 'admin' });
+    vi.mocked(authApi.getMe).mockResolvedValue({ ...organization, role: 'admin', organization: null });
+    const router = renderLogin({ from: '/org' });
+    fireEvent.click(staffTab());
+    type('Email', 'admin@example.kz');
+    type('Пароль', 'secret123');
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
   });
 
   it('returns a student to the page they came from', async () => {

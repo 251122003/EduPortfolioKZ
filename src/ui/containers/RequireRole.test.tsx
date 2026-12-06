@@ -23,6 +23,11 @@ vi.mock('../../api/organization', () => ({
   getOrganizationAwards: () => Promise.resolve({ awards: [] }),
 }));
 
+vi.mock('../../api/admin', () => ({
+  getAdminOrganizations: () => Promise.resolve({ organizations: [] }),
+  verifyOrganization: vi.fn(),
+}));
+
 const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null };
 const admin: MeResponse = { userId: 'u3', role: 'admin', locale: 'ru', studentId: null, organization: null };
 
@@ -47,12 +52,13 @@ describe('/org role guard', () => {
     expect(await screen.findByText('Пока наград нет')).toBeInTheDocument();
   });
 
-  it('sends an admin to the home page', () => {
+  it('sends an admin to /admin', async () => {
     useSessionStore.setState({ user: admin });
     const router = renderAt('/org');
 
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/admin');
     expect(screen.queryByRole('link', { name: 'Мой профиль' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Организаций пока нет')).toBeInTheDocument();
   });
 
   it('sends a guest to /login', () => {

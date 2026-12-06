@@ -3,6 +3,7 @@ import { Layout } from './ui/components/Layout';
 import { HeaderContainer } from './ui/containers/HeaderContainer';
 import { RequireAuth } from './ui/containers/RequireAuth';
 import { RequireRole } from './ui/containers/RequireRole';
+import { AdminPage } from './ui/pages/AdminPage';
 import { HomePage } from './ui/pages/HomePage';
 import { LoginPage } from './ui/pages/LoginPage';
 import { NotFoundPage } from './ui/pages/NotFoundPage';
@@ -28,6 +29,10 @@ export const routes: RouteObject[] = [
           {
             element: <RequireRole role="organization" />,
             children: [{ path: '/org', element: <OrganizationPage /> }],
+          },
+          {
+            element: <RequireRole role="admin" />,
+            children: [{ path: '/admin', element: <AdminPage /> }],
           },
         ],
       },

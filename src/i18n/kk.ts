@@ -14,6 +14,7 @@ export const kk: Messages = {
     logout: 'Шығу',
     mainLabel: 'Негізгі навигация',
     language: 'Интерфейс тілі',
+    admin: 'Әкімші панелі',
   },
   languages: {
     kk: 'ҚАЗ',
@@ -66,6 +67,7 @@ export const kk: Messages = {
     toHome: 'Басты бетке',
     comingSoon: 'Бөлім әзірленуде.',
     organization: 'Ұйым кабинеті',
+    admin: 'Ұйымдар',
   },
   form: {
     required: 'Бұл өрісті толтырыңыз',
@@ -202,6 +204,26 @@ export const kk: Messages = {
     fieldInvalid: 'Өріс мәнін тексеріңіз',
     eventNotFound: 'Іс-шара табылмады. Бетті жаңартып, іс-шараны қайта таңдаңыз',
   },
+  admin: {
+    subtitle: 'Ұйым марапат бере алуы үшін оны растаңыз.',
+    summaryLabel: 'Ұйымдар бойынша жиынтық',
+    pendingCount: 'Тексеруді күтуде',
+    verifiedCount: 'Расталған',
+    listLabel: 'Ұйымдар тізімі',
+    empty: 'Әзірге ұйым жоқ',
+    addedAt: (date: string): string => `Қосылған күні: ${date}`,
+    statusLabel: 'Мәртебе',
+    status: {
+      pending: 'Тексеруді күтуде',
+      verified: 'Расталған',
+      rejected: 'Қабылданбаған',
+      suspended: 'Тоқтатылған',
+    },
+    verify: 'Растау',
+    verifying: 'Расталуда…',
+    verified: (name: string): string => `«${name}» ұйымы расталды`,
+    notFound: 'Ұйым табылмады. Тізім жаңартылды',
+  },
   errors: {
     BAD_REQUEST: 'Сұраныс дұрыс емес. Бетті жаңартып, қайта көріңіз',
     VALIDATION_ERROR: 'Өрістердің дұрыс толтырылғанын тексеріңіз',
@@ -220,5 +242,6 @@ export const kk: Messages = {
     AWARD_EXISTS: 'Ұйымыңызда осындай құжат нөмірі бар марапат бұрыннан бар',
     PARTICIPANT_DATA_MISMATCH:
       'Мұндай ЖСН-і бар қатысушы бұрыннан бар, бірақ аты-жөні немесе телефоны сәйкес келмейді. Деректерді тексеріңіз',
+    ORGANIZATION_STATUS_CONFLICT: 'Ұйым бұрыннан расталған немесе оның мәртебесі өзгерген. Тізім жаңартылды',
   },
 };

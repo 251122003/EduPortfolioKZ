@@ -80,6 +80,21 @@ The Vite dev server forwards `/api/*` to `http://localhost:3000` unchanged. With
 
 **Checks** (in the root and in `backend/`): `npm run lint`, `npm run typecheck`, `npm test`.
 
+### Browser e2e test (Playwright)
+
+One test in `e2e/` runs UC-2 in Chromium: the seed organization `org@eduportfolio.test` logs in, creates an event, issues an award to a seed student and sees it in "Issued awards" on `/org` (also after a reload). It is not part of `npm test`.
+
+```bash
+npx playwright install chromium   # once: downloads the browser
+npm run test:e2e:web
+```
+
+- Before the run: PostgreSQL is running, `backend/.env` is filled in, migrations are applied and `npx prisma db seed` has run. The password is `SEED_PASSWORD` from the environment or the seed default.
+- Servers: if the backend (port 3000) and the frontend (port 5173) are already running, the test uses them; otherwise Playwright starts `npm --prefix backend run start` and `npm run dev` itself (`webServer` in `playwright.config.ts`) and stops them afterwards.
+- Every run adds one event and one award with unique names (`E2E Olympiad <time>`, `E2E-<time>`). Awards are never deleted, so run it only against a local development database.
+- Reports: `playwright-report/` (open with `npx playwright show-report`) and `test-results/` (trace of a failed test); both are git-ignored.
+- Student registration is not covered: the mock SMS code is only printed in the backend console, and an IIN can register only once.
+
 ### After `git pull` with a changed schema
 
 In Prisma 7 `migrate dev` does **not** generate the client. When `backend/prisma/schema.prisma` or the migrations changed, run in `backend/`, in this order:

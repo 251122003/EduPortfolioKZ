@@ -23,3 +23,9 @@ export type {
   OrganizationEvent,
   OrganizationEventsResponse,
 } from '../../backend/src/organization-awards/organization-awards.types';
+export type {
+  AdminOrganization,
+  AdminOrganizationsResponse,
+  OrgStatusName,
+  UpdateOrganizationStatusRequest,
+} from '../../backend/src/admin/admin-organizations.types';

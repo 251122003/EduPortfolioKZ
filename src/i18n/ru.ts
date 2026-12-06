@@ -12,6 +12,7 @@ export const ru = {
     logout: 'Выйти',
     mainLabel: 'Основная навигация',
     language: 'Язык интерфейса',
+    admin: 'Панель администратора',
   },
   // Language names are the same in both dictionaries: each is written in its own language.
   languages: {
@@ -65,6 +66,7 @@ export const ru = {
     toHome: 'На главную',
     comingSoon: 'Раздел в разработке.',
     organization: 'Кабинет организации',
+    admin: 'Организации',
   },
   form: {
     required: 'Заполните это поле',
@@ -203,6 +205,26 @@ export const ru = {
     fieldInvalid: 'Проверьте значение поля',
     eventNotFound: 'Событие не найдено. Обновите страницу и выберите событие снова',
   },
+  admin: {
+    subtitle: 'Подтвердите организацию, чтобы она могла выдавать награды.',
+    summaryLabel: 'Сводка по организациям',
+    pendingCount: 'Ожидают проверки',
+    verifiedCount: 'Подтверждены',
+    listLabel: 'Список организаций',
+    empty: 'Организаций пока нет',
+    addedAt: (date: string): string => `Добавлена ${date}`,
+    statusLabel: 'Статус',
+    status: {
+      pending: 'Ожидает проверки',
+      verified: 'Подтверждена',
+      rejected: 'Отклонена',
+      suspended: 'Приостановлена',
+    },
+    verify: 'Подтвердить',
+    verifying: 'Подтверждаем…',
+    verified: (name: string): string => `Организация «${name}» подтверждена`,
+    notFound: 'Организация не найдена. Список обновлён',
+  },
   // Keys match the `code` sent by the server exactly (auth.errors.ts, ZodValidationPipe,
   // AllExceptionsFilter) and by the API client (NETWORK_ERROR, UNKNOWN).
   errors: {
@@ -223,6 +245,7 @@ export const ru = {
     AWARD_EXISTS: 'Награда с таким номером документа уже есть у вашей организации',
     PARTICIPANT_DATA_MISMATCH:
       'Участник с таким ИИН уже есть, но ФИО или телефон не совпадают. Проверьте данные',
+    ORGANIZATION_STATUS_CONFLICT: 'Организация уже подтверждена или её статус изменился. Список обновлён',
   },
 } as const;
 

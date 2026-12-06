@@ -8,6 +8,8 @@ interface HeaderProps {
   isLoggedIn: boolean;
   /** "My profile" link: students only, other roles have no /me page. */
   showProfile: boolean;
+  /** "Admin panel" link: admins only. */
+  showAdmin: boolean;
   busy: boolean;
   /** Error code of a failed logout; null when there is nothing to show. */
   error: string | null;
@@ -22,6 +24,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
 export function Header({
   isLoggedIn,
   showProfile,
+  showAdmin,
   busy,
   error,
   onLogout,
@@ -49,6 +52,11 @@ export function Header({
           {showProfile && (
             <NavLink to="/me" className={navLinkClass}>
               {t.nav.profile}
+            </NavLink>
+          )}
+          {showAdmin && (
+            <NavLink to="/admin" className={navLinkClass}>
+              {t.nav.admin}
             </NavLink>
           )}
           {isLoggedIn ? (

@@ -8,7 +8,7 @@ export function homePathFor(role: UserRoleName): string {
     case 'organization':
       return '/org';
     case 'admin':
-      return '/';
+      return '/admin';
     default: {
       const unknownRole: never = role;
       return unknownRole;
@@ -20,6 +20,7 @@ export function homePathFor(role: UserRoleName): string {
 const roleOnlyPaths: Record<string, UserRoleName> = {
   '/me': 'student',
   '/org': 'organization',
+  '/admin': 'admin',
 };
 
 /** Reads `from`, the page RequireAuth sent the user away from. */

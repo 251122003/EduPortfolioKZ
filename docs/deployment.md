@@ -38,6 +38,7 @@ Render → **New → Web Service** → this GitHub repository.
 | `APP_BASE_URL` | `https://<service-name>.onrender.com` |
 | `SMS_PROVIDER` | `mock` |
 | `SMS_MOCK_ALLOWED_IN_PRODUCTION` | `true` (demo only) |
+| `RATE_LIMIT_DEFAULT`, `RATE_LIMIT_STRICT`, `RATE_LIMIT_SMS` | optional; leave unset for 60 / 10 / 5 requests per minute per IP and endpoint (see README "Rate limit variables") |
 
 Do not set `PORT` (Render sets it) or `NODE_ENV` (the image sets `production`, which also makes the session cookie `Secure`).
 

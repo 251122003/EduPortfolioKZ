@@ -4,102 +4,63 @@
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | 22 LTS | ES Modules (`"type": "module"` in `package.json`) |
-| npm | 10+ | Comes with Node.js |
-| PostgreSQL | 16 | Local install or Docker |
+| Node.js | 24 LTS | ES Modules (`"type": "module"` in both `package.json`); the Docker image uses `node:24-alpine` |
+| npm | comes with Node.js | `npm ci` installs from `package-lock.json` |
+| PostgreSQL | 18 | Local install or Docker; Render Postgres 18 in production |
 | Git | 2.40+ | Conventional Commits |
 | Editor | VS Code or Cursor | Extensions below |
 
 Recommended editor extensions:
 
-- ESLint
+- ESLint (frontend)
+- oxc (oxlint, backend)
 - Prettier
 - Prisma
 - Tailwind CSS IntelliSense
 - GitLens
 - Conventional Commits
-- i18n Ally (kk/ru translation keys)
 - Vitest
 
 ## 2. Technology stack
 
 | Layer | Now | Target |
 |---|---|---|
-| Frontend | Vanilla HTML, CSS, JS (`frontend/`) | React 19, TypeScript, Vite, Tailwind CSS, Zustand, react-i18next |
-| Backend | Node.js (`backend/index.js`) | Node.js ES Modules, Express, Zod validation |
-| Database | none yet | PostgreSQL 16, Prisma ORM with migrations |
-| Auth | none yet | JWT in HTTP-only cookies, argon2 |
-| SMS | none yet | `SmsProvider` interface, mock provider in development |
-| AI worker | none yet | Separate Node process reading the `ai_jobs` table |
-| Tests | none yet | Vitest, Testing Library, coverage threshold 80% |
-| CI | none yet | GitHub Actions: lint, type-check, test |
-
-Phase 1 (current) is the frontend with mock data in the browser. Phase 2 adds the server, PostgreSQL, real SMS codes, roles and the audit log, as described in the Application Development Plan. The frontend moves from vanilla JS to React 19 + TypeScript in Week 4, following the course.
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, React Router (`src/` in the root); own kk/ru dictionaries in `src/i18n/` (no i18n library) | same |
+| Backend | NestJS 12 on Node.js 24, ES Modules, Zod validation (`backend/src/`) | same |
+| Database | PostgreSQL 18, Prisma 7 with migrations (`backend/prisma/`) | same |
+| Auth | JWT (HS256) in an `httpOnly` `SameSite=Strict` cookie, argon2 password hashes | same |
+| SMS | SMS sender chosen by `SMS_PROVIDER`; only `mock` exists (codes go to the server console) | a real SMS provider |
+| AI worker | none yet | Separate Node process reading the `ai_jobs` table (jobs are already queued) |
+| Tests | Vitest in both apps (Testing Library and jsdom in the frontend, supertest e2e in the backend); the frontend run fails below 80% coverage (`vite.config.ts`), the backend has no coverage threshold yet | 80% threshold in both apps |
+| Lint | ESLint in the frontend, oxlint (`--type-aware`) in the backend | same |
+| CI | none yet (no `.github/workflows`) | GitHub Actions: lint, type-check, test |
+| Deployment | Docker image on Render, one origin for API and frontend ([docs/deployment.md](docs/deployment.md)) | same |
 
 ## 3. Repository structure
 
 ```
 EduPortfolioKZ/
+├── src/                    # frontend (React): api/, i18n/, routing/, stores/, types/, ui/, validation/
+├── index.html, vite.config.ts, package.json   # frontend build and tests
 ├── backend/
-│   ├── index.js            # entry point (later src/ with routes, controllers, services, repositories)
-│   └── prisma/             # schema.prisma and migrations (from Week 6)
-├── frontend/
-│   ├── index.html
-│   ├── style.css
-│   └── app.js              # later a Vite + React + TypeScript app
+│   ├── src/                # NestJS modules: auth/, awards/, organization-awards/, health/, common/, prisma/
+│   ├── test/               # e2e tests (vitest.config.e2e.ts)
+│   ├── prisma/             # schema.prisma, migrations/, seed.ts
+│   └── .env.example        # copy to backend/.env
+├── docs/                   # specifications, database schema, diagrams, deployment
+├── Dockerfile              # production image (Render)
 ├── README.md
-├── docs/specifications.md
 ├── development.md
-├── claude.md
-└── .env.example
+└── claude.md
 ```
 
 ## 4. Local setup
 
-```bash
-git clone https://github.com/251122003/EduPortfolioKZ.git
-cd EduPortfolioKZ
-cp .env.example .env            # then fill in secrets
-```
-
-PostgreSQL (once the backend has a schema):
-
-```bash
-psql -U postgres -c "CREATE USER eduportfolio WITH PASSWORD 'change_me';"
-psql -U postgres -c "CREATE DATABASE eduportfolio OWNER eduportfolio;"
-```
-
-Backend:
-
-```bash
-cd backend
-npm install
-npx prisma migrate dev
-npm run dev
-```
-
-Frontend (current static version):
-
-```bash
-npx serve frontend
-```
+See [README.md → Local setup](README.md#local-setup): backend and frontend commands, the Prisma 7 steps after `git pull` with a changed schema, and the Windows `EPERM` note. Creating the database user and database: [README.md → Database setup](README.md#database-setup).
 
 ## 5. Environment variables
 
-Copy `.env.example` to `.env`. Never commit `.env`.
-
-```
-PORT=3000
-APP_BASE_URL=http://localhost:5173
-DATABASE_URL=postgresql://eduportfolio:change_me@localhost:5432/eduportfolio
-JWT_SECRET=replace_with_long_random_string
-IIN_HMAC_KEY=replace_with_32_random_bytes_hex
-IIN_ENCRYPTION_KEY=replace_with_32_random_bytes_hex
-SMS_PROVIDER=mock
-SMS_API_KEY=
-LLM_API_KEY=
-LLM_MODEL=
-```
+All server variables are listed with comments in [`backend/.env.example`](backend/.env.example). Copy it to `backend/.env` and fill in the secrets; never commit `.env`. Required: `DATABASE_URL`, `IIN_HMAC_KEY`, `IIN_ENCRYPTION_KEY`, `JWT_SECRET`. Optional: `PORT`, `APP_BASE_URL`, `SMS_PROVIDER`, `SMS_MOCK_ALLOWED_IN_PRODUCTION`, `SMS_API_KEY`, `RATE_LIMIT_DEFAULT` / `RATE_LIMIT_STRICT` / `RATE_LIMIT_SMS` (see [README.md → Rate limit variables](README.md#rate-limit-variables)), `STATIC_DIR`, `SEED_PASSWORD`, `LLM_API_KEY`, `LLM_MODEL`. The frontend has no environment variables.
 
 Deployment to Render (Docker, single origin), production variables and seeding the Render database: see [docs/deployment.md](docs/deployment.md).
 
@@ -135,7 +96,8 @@ fix(otp): expire code after 5 minutes
 
 ## 7. Code standards
 
-- TypeScript strict mode, zero explicit `any`, ESLint and Prettier must pass.
+- TypeScript strict mode, zero explicit `any`. `npm run lint` must pass: ESLint in the frontend, oxlint in the backend (`backend/.oxlintrc.json`: `no-explicit-any`, `no-floating-promises`).
+- Prettier: `backend/.prettierrc` (single quotes, trailing commas, `printWidth` 100; `npm run format` in `backend/`). The frontend has no Prettier config or dependency yet.
 - All input validated at the API boundary (Zod).
 - REST: nouns in URLs, correct status codes, JSON errors `{ "error": { "code", "message" } }`.
 - No secrets in code. No IIN or phone in logs.

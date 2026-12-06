@@ -32,6 +32,7 @@ classDiagram
         -passwordHash: String
         -locale: Locale
         -organizationId: UUID [0..1]
+        -consentAcceptedAt: DateTime [0..1]
         +canManage(award: Award) Boolean
     }
 

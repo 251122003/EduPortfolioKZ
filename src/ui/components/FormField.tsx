@@ -30,6 +30,47 @@ function FieldError({ id, error }: { id: string; error: string | null | undefine
   );
 }
 
+/** Shared look of text inputs and selects; at least 44 px high for touch. */
+const controlClass =
+  'min-h-11 w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-invalid:border-red-700 disabled:bg-ink/5';
+
+type SelectProps = Omit<
+  ComponentPropsWithoutRef<'select'>,
+  'id' | 'aria-describedby' | 'aria-invalid' | 'className' | 'children'
+>;
+
+interface SelectFieldProps extends SelectProps {
+  id: string;
+  label: string;
+  error?: string | null;
+  options: readonly { value: string; label: string }[];
+}
+
+/** Select with a label and an error under it. */
+export function SelectField({ id, label, error, options, ...selectProps }: SelectFieldProps): ReactElement {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
+        {label}
+      </label>
+      <select
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, undefined, error)}
+        className={controlClass}
+        {...selectProps}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <FieldError id={id} error={error} />
+    </div>
+  );
+}
+
 /** Text input with a label, an optional hint and an error under it. */
 export function FormField({ id, label, hint, error, ...inputProps }: FieldProps): ReactElement {
   return (
@@ -41,7 +82,7 @@ export function FormField({ id, label, hint, error, ...inputProps }: FieldProps)
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
-        className="w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-invalid:border-red-700 disabled:bg-ink/5"
+        className={controlClass}
         {...inputProps}
       />
       {hint && (

@@ -1,4 +1,16 @@
-import type { MeResponse, OrganizationAward } from '../types/api';
+import type { MeResponse, OrganizationAward, OrganizationEvent } from '../types/api';
+
+/** Test helper: an event of the organization; pass fields to override. */
+export function makeOrgEvent(overrides: Partial<OrganizationEvent> = {}): OrganizationEvent {
+  return {
+    id: '7b0a3c1e-2f4d-4a5b-9c6d-1e2f3a4b5c6d',
+    title: 'Городская олимпиада',
+    date: '2025-03-15',
+    level: 'district',
+    subject: 'mathematics',
+    ...overrides,
+  };
+}
 
 /** Test helper: an award issued by the organization; pass fields to override. */
 export function makeOrgAward(overrides: Partial<OrganizationAward> = {}): OrganizationAward {

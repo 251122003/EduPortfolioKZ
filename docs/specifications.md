@@ -307,6 +307,8 @@ Diagrams with triggers and guards: [diagrams/behavioral/state-machine-diagram.md
 | `verified` | Admin suspends | `suspended` |
 | `suspended` | Admin reinstates | `verified` |
 
+Current version: only `pending` → `verified` is implemented (`PATCH /admin/organizations/:id`, BE-09). Registration requests, rejection, suspension and reinstatement are not implemented yet.
+
 ### 9.3 Student record
 
 | From | Event | Guard | To |
@@ -358,7 +360,7 @@ The backend follows a layered structure: **controller** (HTTP, validation) → *
 | `/v/:token` | Public verification | Public |
 | any other | 404 | Public |
 
-The browser calls the API only under the **`/api`** prefix on its own origin (for example `/api/auth/me`). The NestJS server itself puts every route under `/api` (`setGlobalPrefix` in `backend/src/app.setup.ts`, also used by the e2e tests). In development the Vite proxy forwards `/api/*` unchanged to `http://localhost:3000`. In production one server is the single origin: it serves the API under `/api`, the built frontend from `dist/` as static files, and `index.html` for any other `GET` path, so React Router opens `/me`, `/login` and `/v/:token` after a reload; an unknown `/api/...` path still gets the JSON 404. The `SameSite=Strict` session cookie works in both cases. Deployment steps: [deployment.md](deployment.md). API payload types live in `backend/src/auth/auth.types.ts`, `backend/src/awards/awards.types.ts` and `backend/src/organization-awards/organization-awards.types.ts` (files without imports) and are shared by both sides.
+The browser calls the API only under the **`/api`** prefix on its own origin (for example `/api/auth/me`). The NestJS server itself puts every route under `/api` (`setGlobalPrefix` in `backend/src/app.setup.ts`, also used by the e2e tests). In development the Vite proxy forwards `/api/*` unchanged to `http://localhost:3000`. In production one server is the single origin: it serves the API under `/api`, the built frontend from `dist/` as static files, and `index.html` for any other `GET` path, so React Router opens `/me`, `/login` and `/v/:token` after a reload; an unknown `/api/...` path still gets the JSON 404. The `SameSite=Strict` session cookie works in both cases. Deployment steps: [deployment.md](deployment.md). API payload types live in `backend/src/auth/auth.types.ts`, `backend/src/awards/awards.types.ts` and `backend/src/organization-awards/organization-awards.types.ts`, `backend/src/admin/admin-organizations.types.ts` (files without imports) and are shared by both sides.
 
 **Registration and sign-in pages (UC-1, FR-25).**
 - `/register` has fields IIN, last name, first name, middle name (optional), phone, password and a required checkbox "consent to personal data processing". The client joins the names into `fullName` = "Last First Middle" (the middle name only when given). Without the consent checkbox the form is not sent and the error is shown under the checkbox; with it the client sends `consent: true`, and the server stores the time in `users.consent_accepted_at` and never returns it (UC-1 A7, postconditions). Before sending, the client removes spaces and dashes from the IIN (`normalizeIin`; the same value is sent) and checks it with the same rules as the server (`src/validation/iin.ts`, mirroring `backend/src/common/identity/iin.ts`): 12 digits, digit 7 from 1 to 6, a real birth date and a correct check digit. A wrong format shows "IIN must have 12 digits", any other failure shows "check the IIN: no such number exists"; the error is shown under the field (`aria-describedby`) and the form is not sent. For the other fields the client checks format only (phone has 10 or 11 digits, password at least 8 characters); the phone rules are checked by the server, and the server checks the IIN again (422).
@@ -398,7 +400,9 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | POST | `/auth/logout` | Clear the session cookie (works with or without a session) | 204 | — | done |
 | GET | `/auth/me` | Current user: `{ userId, role, locale, studentId, organization }`, no IIN or phone | 200 | 401 | done |
 | POST | `/organizations` | Submit organization request | 201 | 409, 422 | planned |
-| PATCH | `/admin/organizations/:id` | Approve, reject, suspend | 200 | 403, 404 | planned |
+| GET | `/admin/organizations` | All organizations (role `admin` only); returns `{ organizations: AdminOrganization[] }` | 200 | 401, 403 | done |
+| PATCH | `/admin/organizations/:id` | Verify a pending organization (`pending` → `verified` only); returns `AdminOrganization` | 200 | 401, 403, 404, 409, 422 | done |
+| PATCH | `/admin/organizations/:id` | Reject, suspend, reinstate | 200 | 403, 404 | planned |
 | POST | `/events` | Create event; returns `OrganizationEvent` | 201 | 401, 403, 422 | done |
 | GET | `/events` | Own events; returns `{ events: OrganizationEvent[] }` | 200 | 401, 403 | done |
 | POST | `/events/:id/awards` | Add award; returns `OrganizationAward` | 201 | 401, 403, 404, 409, 422 | done |
@@ -414,6 +418,17 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | GET | `/v/:token` | Public verification data | 200 | 404, 410, 429 | planned |
 
 **Student awards (FR-12).** `GET /me/awards` uses `SessionGuard` + `RolesGuard` with `@Roles('student')`: no session gives 401 `UNAUTHORIZED`, an organization or admin gets 403 `FORBIDDEN`. The answer is `{ awards: [...] }` with every award of the signed-in student, `active`, `corrected` and `revoked`. Each item has `id`, `type` (`diploma` / `certificate`), `place` (or `null`), `documentNumber`, `status`, `revokeReason`, `event { title, subject, date (YYYY-MM-DD), level }` and `organization { name, status }`. `revokeReason` is the reason of the latest approved `revoke` change request; it is `null` for awards that are not revoked or have no such request. Order: event date, newest first; awards of the same date by creation time, newest first. The answer never contains IIN, phone, full name, the student id, hashes or encrypted fields.
+
+**Admin organizations (FR-2, partial; BE-09).** `/admin/organizations` uses `SessionGuard` + `RolesGuard` with `@Roles('admin')`: no session gives 401 `UNAUTHORIZED`, a student or organization gets 403 `FORBIDDEN`. Both routes have the default rate limit (`RATE_LIMIT_DEFAULT`, 60 requests per minute per IP and per endpoint, NFR-7).
+- `AdminOrganization` is `{ id, name, status, createdAt (ISO 8601) }`; BIN, type and contact are not returned. `GET /admin/organizations` lists every organization: `pending` first (statuses in the order `pending`, `verified`, `rejected`, `suspended`), inside one status newest first. No query parameters and no pagination.
+- `PATCH /admin/organizations/:id` body `{ "status": "verified" }`. `:id` must be a UUID and `status` one of `pending` / `verified` / `rejected` / `suspended` (otherwise 422). Only `pending` → `verified` is allowed; any other transition, including verifying an already `verified` organization, gives 409. The status is changed with a conditional update (`WHERE status = 'pending'`), so of two parallel requests one gets 409. In the same transaction an audit entry is written: `entity = 'organization'`, `action = 'status_change'`, `actor_id` = the admin, `before { status: 'pending' }`, `after { status: 'verified' }`.
+- The seed (`npx prisma db seed`) creates the demo organization "Demo Pending School" (BIN `260140000002`) with status `pending` and no staff account. A second run leaves an existing row as it is, so an organization already verified on a demo stays `verified`.
+
+| Status | Code | When |
+|---|---|---|
+| 404 | `NOT_FOUND` | Unknown organization id |
+| 409 | `ORGANIZATION_STATUS_CONFLICT` | Any transition other than `pending` → `verified`, or the organization is no longer `pending` |
+| 422 | `VALIDATION_ERROR` | `:id` is not a UUID, or `status` is missing or unknown |
 
 **Organization events and awards (UC-2, FR-2 – FR-4, FR-21).** `/events`, `/events/:id/awards` and `/awards` use `SessionGuard` + `RolesGuard` with `@Roles('organization')`: no session gives 401, a student or admin gets 403 `FORBIDDEN`. Every request, reads included, also checks that the user's organization is `verified`; otherwise 403 `ORGANIZATION_NOT_VERIFIED`.
 - `POST /events` body: `title` (1–255), `date` (`YYYY-MM-DD`), `level` (`school` / `district` / `regional` / `national` / `international`), `subject` (1–100). `OrganizationEvent` is `{ id, title, date, level, subject }`. `GET /events` lists the organization's events, newest date first.

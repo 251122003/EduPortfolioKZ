@@ -1,34 +1,8 @@
 import type { ReactElement } from 'react';
 import { subjectText, t } from '../../i18n';
 import type { StudentAward } from '../../types/api';
-
-type AwardStatus = StudentAward['status'];
-
-const statusClass: Record<AwardStatus, string> = {
-  active: 'bg-green-100 text-green-800',
-  corrected: 'bg-yellow-100 text-yellow-900',
-  revoked: 'bg-red-100 text-red-800',
-};
-
-/** YYYY-MM-DD to DD.MM.YYYY. Splits the string instead of using Date, so time zones cannot shift the day. */
-function formatDate(date: string): string {
-  const [year, month, day] = date.split('-');
-  return `${day}.${month}.${year}`;
-}
-
-function awardTitle(award: StudentAward): string {
-  const type = t.awards.type[award.type];
-  return award.place === null ? type : `${type} · ${t.awards.place(award.place)}`;
-}
-
-function Detail({ label, value, mono = false }: { label: string; value: string; mono?: boolean }): ReactElement {
-  return (
-    <div>
-      <dt className="text-xs uppercase tracking-wide opacity-70">{label}</dt>
-      <dd className={mono ? 'font-mono' : undefined}>{value}</dd>
-    </div>
-  );
-}
+import { awardTitle, formatDate } from '../format';
+import { Detail, StatusBadge } from './AwardParts';
 
 interface AwardCardProps {
   award: StudentAward;
@@ -48,10 +22,7 @@ export function AwardCard({ award }: AwardCardProps): ReactElement {
         <h2 id={titleId} className="text-lg font-semibold">
           {awardTitle(award)}
         </h2>
-        <p className={`rounded-full px-3 py-1 text-sm font-medium ${statusClass[award.status]}`}>
-          <span className="sr-only">{t.awards.statusLabel}: </span>
-          {t.awards.status[award.status]}
-        </p>
+        <StatusBadge status={award.status} />
       </div>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <Detail label={t.awards.subject} value={subjectText(award.event.subject)} />

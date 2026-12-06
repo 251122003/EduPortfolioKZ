@@ -19,5 +19,13 @@ export function HeaderContainer(): ReactElement {
 
   const isLoggedIn = user !== null;
   // While signed in, the session error can only come from a failed logout.
-  return <Header isLoggedIn={isLoggedIn} busy={loading} error={isLoggedIn ? error : null} onLogout={handleLogout} />;
+  return (
+    <Header
+      isLoggedIn={isLoggedIn}
+      showProfile={user?.role === 'student'}
+      busy={loading}
+      error={isLoggedIn ? error : null}
+      onLogout={handleLogout}
+    />
+  );
 }

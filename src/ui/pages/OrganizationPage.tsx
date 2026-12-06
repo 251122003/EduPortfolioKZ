@@ -1,8 +1,33 @@
 import type { ReactElement } from 'react';
 import { t } from '../../i18n';
-import { StubPage } from '../components/StubPage';
+import { useSessionStore } from '../../stores/sessionStore';
+import { PageTitle } from '../components/PageTitle';
+import { OrgAwardsContainer } from '../containers/OrgAwardsContainer';
 
-/** Placeholder for the organization area; the real page is FE-12. */
+/** Organization area (UC-2). Opened only by the organization role (RequireRole in router.tsx). */
 export function OrganizationPage(): ReactElement {
-  return <StubPage title={t.pages.organization} />;
+  const organization = useSessionStore((state) => state.user?.organization ?? null);
+  // FR-2: the API refuses every request of an organization that is not verified, so do not call it.
+  const verified = organization?.status === 'verified';
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <PageTitle>{t.pages.organization}</PageTitle>
+        {organization !== null && <p className="text-ink/70">{organization.name}</p>}
+      </div>
+      {verified ? (
+        <section aria-labelledby="org-awards-title" className="space-y-4">
+          <h2 id="org-awards-title" className="text-xl font-semibold">
+            {t.organization.awardsTitle}
+          </h2>
+          <OrgAwardsContainer />
+        </section>
+      ) : (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+          {t.organization.notVerified}
+        </p>
+      )}
+    </div>
+  );
 }

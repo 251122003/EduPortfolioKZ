@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router-dom';
 import { Layout } from './ui/components/Layout';
 import { HeaderContainer } from './ui/containers/HeaderContainer';
 import { RequireAuth } from './ui/containers/RequireAuth';
+import { RequireRole } from './ui/containers/RequireRole';
 import { HomePage } from './ui/pages/HomePage';
 import { LoginPage } from './ui/pages/LoginPage';
 import { NotFoundPage } from './ui/pages/NotFoundPage';
@@ -24,7 +25,10 @@ export const routes: RouteObject[] = [
         element: <RequireAuth />,
         children: [
           { path: '/me', element: <ProfilePage /> },
-          { path: '/org', element: <OrganizationPage /> },
+          {
+            element: <RequireRole role="organization" />,
+            children: [{ path: '/org', element: <OrganizationPage /> }],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

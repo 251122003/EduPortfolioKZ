@@ -4,6 +4,8 @@ import { errorText, t } from '../../i18n';
 
 interface HeaderProps {
   isLoggedIn: boolean;
+  /** "My profile" link: students only, other roles have no /me page. */
+  showProfile: boolean;
   busy: boolean;
   /** Error code of a failed logout; null when there is nothing to show. */
   error: string | null;
@@ -13,7 +15,7 @@ interface HeaderProps {
 const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
   `text-sm font-medium hover:text-primary ${isActive ? 'text-primary' : 'text-ink/80'}`;
 
-export function Header({ isLoggedIn, busy, error, onLogout }: HeaderProps): ReactElement {
+export function Header({ isLoggedIn, showProfile, busy, error, onLogout }: HeaderProps): ReactElement {
   return (
     <header className="border-b border-ink/10 bg-white">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
@@ -24,7 +26,7 @@ export function Header({ isLoggedIn, busy, error, onLogout }: HeaderProps): Reac
           <NavLink to="/" end className={navLinkClass}>
             {t.nav.home}
           </NavLink>
-          {isLoggedIn && (
+          {showProfile && (
             <NavLink to="/me" className={navLinkClass}>
               {t.nav.profile}
             </NavLink>

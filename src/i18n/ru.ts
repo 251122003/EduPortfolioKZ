@@ -157,6 +157,16 @@ export const ru = {
       revoked: 'Отозван',
     },
   },
+  organization: {
+    awardsTitle: 'Выданные награды',
+    listLabel: 'Список выданных наград',
+    empty: 'Организация пока не выдала ни одной награды',
+    participant: 'Участник',
+    issuedAt: 'Дата выдачи',
+    notVerified:
+      'Организация ещё не подтверждена администратором. Выдавать награды и просматривать их можно после подтверждения. Если проверка затянулась, свяжитесь с администратором платформы.',
+    forbidden: 'Эта страница доступна только организациям',
+  },
   // Keys match the `code` sent by the server exactly (auth.errors.ts, ZodValidationPipe,
   // AllExceptionsFilter) and by the API client (NETWORK_ERROR, UNKNOWN).
   errors: {
@@ -172,6 +182,8 @@ export const ru = {
     NETWORK_ERROR: 'Нет связи с сервером. Проверьте интернет и попробуйте снова',
     UNKNOWN: 'Что-то пошло не так. Попробуйте ещё раз',
     PROFILE_LOAD_FAILED: 'Не удалось загрузить данные профиля. Попробуйте войти ещё раз',
+    FORBIDDEN: 'Недостаточно прав для этого действия',
+    ORGANIZATION_NOT_VERIFIED: 'Организация ещё не подтверждена администратором',
   },
 } as const;
 

@@ -10,6 +10,7 @@ import { IdentityModule } from './common/identity/identity.module.js';
 import { loadRateLimits, RATE_LIMIT_TTL_MS } from './common/rate-limit/rate-limit.js';
 import { HealthModule } from './health/health.module.js';
 import { OrganizationAwardsModule } from './organization-awards/organization-awards.module.js';
+import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 // Root module: connects the feature modules. New modules (auth, awards, ...) are added to imports.
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     AwardsModule,
     OrganizationAwardsModule,
     AdminModule,
+    OrganizationsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

@@ -47,6 +47,20 @@ describe('Rate limits (e2e)', () => {
     await login('203.0.113.2').expect(422);
   });
 
+  it('applies the strict limit to organization registration', async () => {
+    const registerOrganization = (): request.Test =>
+      request(app.getHttpServer())
+        .post('/api/organizations')
+        .set('X-Forwarded-For', '203.0.113.5')
+        .send({});
+    for (let i = 0; i < 3; i++) {
+      await registerOrganization().expect(422);
+    }
+    const blocked = await registerOrganization().expect(429);
+    expect(blocked.body).toEqual(TOO_MANY);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
   it('limits the SMS routes to 2 requests per IP', async () => {
     const resend = (): request.Test =>
       request(app.getHttpServer())

@@ -9,6 +9,10 @@ export type UserRoleName = (typeof userRoles)[number];
 export type LoginRequest =
   { phone: string; password: string } | { login: string; password: string };
 
+/** Who gives the declared guardian consent for a student under 18 (FR-11). */
+export const guardianRelations = ['mother', 'father', 'guardian'] as const;
+export type GuardianRelation = (typeof guardianRelations)[number];
+
 /** What the client sends to POST /auth/register/student. */
 export interface RegisterStudentRequest {
   iin: string;
@@ -18,6 +22,14 @@ export interface RegisterStudentRequest {
   locale?: 'kk' | 'ru' | undefined;
   /** Consent to personal data processing; only `true` is accepted. */
   consent: true;
+  /**
+   * Guardian fields (FR-11, UC-1 A6). Required when the server finds from the IIN that the
+   * student is under 18; ignored and never stored for an adult.
+   */
+  guardianFullName?: string | undefined;
+  guardianRelation?: GuardianRelation | undefined;
+  /** The student declares that the guardian agrees; only `true` is accepted. */
+  guardianConsent?: true | undefined;
 }
 
 /** What the client sends to POST /auth/verify-otp. */

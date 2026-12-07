@@ -16,6 +16,15 @@ const identity: NewStudentIdentity = {
   iin: '080315600016',
   phone: '+77010000001',
   fullName: 'Сейтқали Аружан',
+  guardian: null,
+};
+
+const GUARDIAN_NAME = 'Сейтқали Мөлдір';
+const CONSENT_AT = new Date('2026-11-16T10:00:00Z');
+const guardian = {
+  fullNameEncrypted: crypto.encrypt(GUARDIAN_NAME),
+  relation: 'mother' as const,
+  consentAt: CONSENT_AT,
 };
 
 function unclaimed(overrides: Partial<Student> = {}): Student {
@@ -29,6 +38,8 @@ function unclaimed(overrides: Partial<Student> = {}): Student {
     fullName: 'СЕЙТҚАЛИ  аружан ',
     status: 'unclaimed',
     guardianConsentAt: null,
+    guardianRelation: null,
+    guardianFullNameEncrypted: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -59,7 +70,7 @@ describe('MatchingService', () => {
     students.claim.mockResolvedValue({ id: 'student-1' });
 
     await expect(service.linkOrCreate(identity, db)).resolves.toBe('student-1');
-    expect(students.claim).toHaveBeenCalledWith('student-1', 'user-1', db);
+    expect(students.claim).toHaveBeenCalledWith('student-1', 'user-1', null, db);
     expect(students.createClaimed).not.toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ entity: 'student', action: 'claim', entityId: 'student-1' }),
@@ -126,6 +137,43 @@ describe('MatchingService', () => {
       .linkOrCreate(identity, db)
       .catch((e: unknown) => e)) as ConflictException;
     expect(byName.getResponse()).toEqual(byPhone.getResponse());
+  });
+
+  it('stores the guardian consent when it creates a profile for a minor', async () => {
+    students.findByIinHash.mockResolvedValue(null);
+    students.createClaimed.mockResolvedValue({ id: 'student-new' });
+
+    await service.linkOrCreate({ ...identity, guardian }, db);
+    expect(students.createClaimed).toHaveBeenCalledWith(expect.any(Object), guardian, db);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        after: {
+          status: 'claimed',
+          userId: 'user-1',
+          guardianConsentAt: CONSENT_AT.toISOString(),
+        },
+      }),
+      db,
+    );
+  });
+
+  it('stores the guardian consent when a minor claims the organizer record', async () => {
+    students.findByIinHash.mockResolvedValue(unclaimed());
+    students.claim.mockResolvedValue({ id: 'student-1' });
+
+    await service.linkOrCreate({ ...identity, guardian }, db);
+    expect(students.claim).toHaveBeenCalledWith('student-1', 'user-1', guardian, db);
+  });
+
+  it('never puts the guardian name or relation into the audit log', async () => {
+    students.findByIinHash.mockResolvedValue(unclaimed());
+    students.claim.mockResolvedValue({ id: 'student-1' });
+    await service.linkOrCreate({ ...identity, guardian }, db);
+
+    const logged = JSON.stringify(audit.record.mock.calls);
+    expect(logged).not.toContain('Мөлдір');
+    expect(logged).not.toContain('mother');
+    expect(logged).not.toContain('relation');
   });
 
   it('never puts IIN, phone or name into the audit log', async () => {

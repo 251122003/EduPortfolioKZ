@@ -3,13 +3,24 @@ import { IdentityCrypto, normalizeName } from '../common/identity/identity-crypt
 import type { DbClient } from '../prisma/transaction-runner.js';
 import { studentDataMismatch } from './auth.errors.js';
 import { AuditLogRepository } from './repositories/audit-log.repository.js';
-import { StudentRepository } from './repositories/student.repository.js';
+import {
+  type GuardianConsentRecord,
+  StudentRepository,
+} from './repositories/student.repository.js';
 
 export interface NewStudentIdentity {
   userId: string;
   iin: string;
   phone: string;
   fullName: string;
+  /** Declared guardian consent for a student under 18 (FR-11); null for an adult. */
+  guardian: GuardianConsentRecord | null;
+}
+
+// Audit fields for the guardian consent: only the time. The guardian's name and relation
+// are personal data and never go into audit_log.
+function guardianAudit(guardian: GuardianConsentRecord | null): { guardianConsentAt?: string } {
+  return guardian === null ? {} : { guardianConsentAt: guardian.consentAt.toISOString() };
 }
 
 // UC-1 step 7-8 (FR-9, FR-10): attaches the new account to the organizer's record
@@ -44,6 +55,7 @@ export class MatchingService {
           phoneEncrypted: this.crypto.encrypt(identity.phone),
           fullName: identity.fullName,
         },
+        identity.guardian,
         db,
       );
       await this.audit.record(
@@ -52,7 +64,11 @@ export class MatchingService {
           entity: 'student',
           entityId: created.id,
           action: 'create',
-          after: { status: 'claimed', userId: identity.userId },
+          after: {
+            status: 'claimed',
+            userId: identity.userId,
+            ...guardianAudit(identity.guardian),
+          },
         },
         db,
       );
@@ -67,7 +83,7 @@ export class MatchingService {
       throw studentDataMismatch();
     }
 
-    const claimed = await this.students.claim(existing.id, identity.userId, db);
+    const claimed = await this.students.claim(existing.id, identity.userId, identity.guardian, db);
     await this.audit.record(
       {
         actorId: identity.userId,
@@ -75,7 +91,7 @@ export class MatchingService {
         entityId: claimed.id,
         action: 'claim',
         before: { status: existing.status, userId: null },
-        after: { status: 'claimed', userId: identity.userId },
+        after: { status: 'claimed', userId: identity.userId, ...guardianAudit(identity.guardian) },
       },
       db,
     );

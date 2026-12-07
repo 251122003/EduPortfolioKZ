@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Student } from '../../generated/prisma/client.js';
+import type { GuardianRelation, Student } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { DbClient } from '../../prisma/transaction-runner.js';
 import type { LoginAccount } from './user.repository.js';
@@ -13,6 +13,13 @@ export interface NewUnclaimedStudent {
   fullName: string;
 }
 
+/** Declared guardian consent of a student under 18 (FR-11). The name arrives already encrypted. */
+export interface GuardianConsentRecord {
+  fullNameEncrypted: Uint8Array<ArrayBuffer>;
+  relation: GuardianRelation;
+  consentAt: Date;
+}
+
 export interface NewClaimedStudent {
   userId: string;
   iinHash: string;
@@ -20,6 +27,22 @@ export interface NewClaimedStudent {
   phoneHash: string;
   phoneEncrypted: Uint8Array<ArrayBuffer>;
   fullName: string;
+}
+
+// Column values for the guardian consent; nothing for an adult, so an existing value is never overwritten.
+function guardianColumns(guardian: GuardianConsentRecord | null): {
+  guardianConsentAt?: Date;
+  guardianRelation?: GuardianRelation;
+  guardianFullNameEncrypted?: Uint8Array<ArrayBuffer>;
+} {
+  if (guardian === null) {
+    return {};
+  }
+  return {
+    guardianConsentAt: guardian.consentAt,
+    guardianRelation: guardian.relation,
+    guardianFullNameEncrypted: guardian.fullNameEncrypted,
+  };
 }
 
 // students table. Looks records up only by HMAC hashes, never by plain IIN or phone.
@@ -59,12 +82,24 @@ export class StudentRepository {
     return student?.user ?? null;
   }
 
-  claim(id: string, userId: string, db: DbClient = this.prisma): Promise<Student> {
-    return db.student.update({ where: { id }, data: { userId, status: 'claimed' } });
+  claim(
+    id: string,
+    userId: string,
+    guardian: GuardianConsentRecord | null,
+    db: DbClient = this.prisma,
+  ): Promise<Student> {
+    return db.student.update({
+      where: { id },
+      data: { userId, status: 'claimed', ...guardianColumns(guardian) },
+    });
   }
 
-  createClaimed(data: NewClaimedStudent, db: DbClient = this.prisma): Promise<Student> {
-    return db.student.create({ data: { ...data, status: 'claimed' } });
+  createClaimed(
+    data: NewClaimedStudent,
+    guardian: GuardianConsentRecord | null,
+    db: DbClient = this.prisma,
+  ): Promise<Student> {
+    return db.student.create({ data: { ...data, status: 'claimed', ...guardianColumns(guardian) } });
   }
 
   createUnclaimed(data: NewUnclaimedStudent, db: DbClient = this.prisma): Promise<Student> {

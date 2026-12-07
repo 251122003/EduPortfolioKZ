@@ -29,6 +29,14 @@ function syntheticPhone(): string {
   return `+7709${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
 }
 
+// Declared guardian consent for a student under 18 (FR-11). Synthetic name.
+const GUARDIAN_NAME = 'Опекунова Сәуле';
+const guardianFields = {
+  guardianFullName: GUARDIAN_NAME,
+  guardianRelation: 'guardian',
+  guardianConsent: true,
+};
+
 describe('Student registration (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -112,22 +120,48 @@ describe('Student registration (e2e)', () => {
     expect(JSON.stringify(audit)).not.toContain(phone);
   });
 
-  it('creates an empty profile and asks for guardian consent for a minor', async () => {
+  it('registers a minor with declared guardian consent and stores it on verify-otp', async () => {
     const iin = syntheticIin('100101');
     const phone = syntheticPhone();
+    // Everything the server prints during the flow, to check that the guardian name never leaks.
+    const printed: string[] = [];
+    const capture = (chunk: unknown): boolean => {
+      printed.push(String(chunk));
+      return true;
+    };
+    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(capture);
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(capture);
 
-    const started = await request(app.getHttpServer())
-      .post('/api/auth/register/student')
-      .send({ iin, fullName: 'Жаңа Оқушы', phone, password: 'Correct-Horse-1', consent: true })
-      .expect(202);
-    const otpId = (started.body as { otpId: string }).otpId;
-
-    const finished = await request(app.getHttpServer())
-      .post('/api/auth/verify-otp')
-      .send({ otpId, code: sms.codeFor(otpId) })
-      .expect(201);
+    let started: request.Response;
+    let finished: request.Response;
+    let beforeVerify: number;
+    try {
+      started = await request(app.getHttpServer())
+        .post('/api/auth/register/student')
+        .send({
+          iin,
+          fullName: 'Жаңа Оқушы',
+          phone,
+          password: 'Correct-Horse-1',
+          consent: true,
+          ...guardianFields,
+        })
+        .expect(202);
+      const otpId = (started.body as { otpId: string }).otpId;
+      beforeVerify = Date.now();
+      finished = await request(app.getHttpServer())
+        .post('/api/auth/verify-otp')
+        .send({ otpId, code: sms.codeFor(otpId) })
+        .expect(201);
+    } finally {
+      stdout.mockRestore();
+      stderr.mockRestore();
+    }
+    expect(printed.join('')).not.toContain(GUARDIAN_NAME);
+    expect(JSON.stringify(started.body)).not.toContain(GUARDIAN_NAME);
     const body = finished.body as { studentId: string; guardianConsentRequired: boolean };
-    expect(body.guardianConsentRequired).toBe(true);
+    expect(body).toEqual({ studentId: body.studentId, guardianConsentRequired: false });
+    expect(JSON.stringify(finished.body)).not.toContain(GUARDIAN_NAME);
 
     // Sequence diagram 2: verify-otp signs the new student in right away.
     const setCookie: unknown = finished.headers['set-cookie'];
@@ -147,6 +181,8 @@ describe('Student registration (e2e)', () => {
     expect(JSON.stringify(me.body)).not.toContain(iin);
     expect(JSON.stringify(me.body)).not.toContain(phone);
     expect(JSON.stringify(me.body)).not.toContain('consentAcceptedAt');
+    expect(JSON.stringify(me.body)).not.toContain(GUARDIAN_NAME);
+    expect(JSON.stringify(me.body)).not.toContain('guardian');
 
     // The new student can also sign in with phone + password.
     await request(app.getHttpServer())
@@ -157,7 +193,174 @@ describe('Student registration (e2e)', () => {
     const student = await prisma.student.findUniqueOrThrow({ where: { id: body.studentId } });
     expect(student.status).toBe('claimed');
     expect(student.iinHash).toBe(crypto.hash('iin', iin));
+    // Consent time = when the code was confirmed; the name is stored only encrypted.
+    expect(student.guardianConsentAt?.getTime()).toBeGreaterThanOrEqual(beforeVerify - 1000);
+    expect(student.guardianConsentAt?.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(student.guardianRelation).toBe('guardian');
+    expect(student.guardianFullNameEncrypted).not.toBeNull();
+    expect(Buffer.from(student.guardianFullNameEncrypted ?? []).toString('utf8')).not.toContain(
+      GUARDIAN_NAME,
+    );
+    expect(crypto.decrypt(student.guardianFullNameEncrypted ?? new Uint8Array())).toBe(
+      GUARDIAN_NAME,
+    );
+
+    const audit = await prisma.auditLog.findMany({
+      where: { OR: [{ actorId: student.userId }, { entityId: student.id }] },
+    });
+    expect(audit.length).toBeGreaterThan(0);
+    expect(JSON.stringify(audit)).not.toContain(GUARDIAN_NAME);
+    expect(JSON.stringify(audit)).not.toContain('guardianRelation');
+  });
+
+  it.each([
+    ['without guardian fields', {}],
+    ['with guardianConsent false', { ...guardianFields, guardianConsent: false }],
+    ['without the guardian name', { ...guardianFields, guardianFullName: undefined }],
+  ])('answers 422 for a minor %s and sends no SMS', async (_reason, guardian) => {
+    const phone = syntheticPhone();
+    const sent = vi.spyOn(sms, 'sendOtp');
+    try {
+      const response = await request(app.getHttpServer())
+        .post('/api/auth/register/student')
+        .send({
+          iin: syntheticIin('100101'),
+          fullName: 'Жаңа Оқушы',
+          phone,
+          password: 'Correct-Horse-1',
+          consent: true,
+          ...guardian,
+        })
+        .expect(422);
+      expect((response.body as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
+      expect(JSON.stringify(response.body)).not.toContain(GUARDIAN_NAME);
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      sent.mockRestore();
+    }
+    expect(await prisma.otpCode.count({ where: { phoneHash: crypto.hash('phone', phone) } })).toBe(
+      0,
+    );
+  });
+
+  it('ignores guardian fields sent for an adult and stores nothing about a guardian', async () => {
+    const phone = syntheticPhone();
+    const started = await request(app.getHttpServer())
+      .post('/api/auth/register/student')
+      .send({
+        iin: syntheticIin('060510'),
+        fullName: 'Ересек Студент',
+        phone,
+        password: 'Correct-Horse-1',
+        consent: true,
+        ...guardianFields,
+      })
+      .expect(202);
+    const otpId = (started.body as { otpId: string }).otpId;
+    const finished = await request(app.getHttpServer())
+      .post('/api/auth/verify-otp')
+      .send({ otpId, code: sms.codeFor(otpId) })
+      .expect(201);
+    const body = finished.body as { studentId: string; guardianConsentRequired: boolean };
+    expect(body.guardianConsentRequired).toBe(false);
+
+    const student = await prisma.student.findUniqueOrThrow({ where: { id: body.studentId } });
     expect(student.guardianConsentAt).toBeNull();
+    expect(student.guardianRelation).toBeNull();
+    expect(student.guardianFullNameEncrypted).toBeNull();
+  });
+
+  it('requires guardian consent from a minor whose record an organization created', async () => {
+    const iin = syntheticIin('110820');
+    const phone = syntheticPhone();
+    const record = await prisma.student.create({
+      data: {
+        iinHash: crypto.hash('iin', iin),
+        iinEncrypted: crypto.encrypt(iin),
+        phoneHash: crypto.hash('phone', phone),
+        phoneEncrypted: crypto.encrypt(phone),
+        fullName: 'Кіші Оқушы',
+      },
+    });
+    const registration = {
+      iin,
+      fullName: 'Кіші Оқушы',
+      phone,
+      password: 'Correct-Horse-1',
+      consent: true,
+    };
+
+    await request(app.getHttpServer())
+      .post('/api/auth/register/student')
+      .send(registration)
+      .expect(422);
+
+    const started = await request(app.getHttpServer())
+      .post('/api/auth/register/student')
+      .send({ ...registration, ...guardianFields, guardianRelation: 'father' })
+      .expect(202);
+    const otpId = (started.body as { otpId: string }).otpId;
+    await request(app.getHttpServer())
+      .post('/api/auth/verify-otp')
+      .send({ otpId, code: sms.codeFor(otpId) })
+      .expect(201, { studentId: record.id, guardianConsentRequired: false });
+
+    const claimed = await prisma.student.findUniqueOrThrow({ where: { id: record.id } });
+    expect(claimed.status).toBe('claimed');
+    expect(claimed.guardianConsentAt).toBeInstanceOf(Date);
+    expect(claimed.guardianRelation).toBe('father');
+
+    // Registering the same IIN again: the same 202, but no SMS (UC-1 A2).
+    const sent = vi.spyOn(sms, 'sendOtp');
+    try {
+      await request(app.getHttpServer())
+        .post('/api/auth/register/student')
+        .send({ ...registration, ...guardianFields, phone: syntheticPhone() })
+        .expect(202);
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      sent.mockRestore();
+    }
+  });
+
+  it('answers 409 STUDENT_DATA_MISMATCH for a minor with consent and stores no consent', async () => {
+    const iin = syntheticIin('120305');
+    const phone = syntheticPhone();
+    const record = await prisma.student.create({
+      data: {
+        iinHash: crypto.hash('iin', iin),
+        iinEncrypted: crypto.encrypt(iin),
+        phoneHash: crypto.hash('phone', phone),
+        phoneEncrypted: crypto.encrypt(phone),
+        fullName: 'Ұйымдағы Аты',
+      },
+    });
+
+    const started = await request(app.getHttpServer())
+      .post('/api/auth/register/student')
+      .send({
+        iin,
+        fullName: 'Басқа Аты',
+        phone,
+        password: 'Correct-Horse-1',
+        consent: true,
+        ...guardianFields,
+      })
+      .expect(202);
+    const otpId = (started.body as { otpId: string }).otpId;
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/verify-otp')
+      .send({ otpId, code: sms.codeFor(otpId) })
+      .expect(409);
+    expect((response.body as { error: { code: string } }).error.code).toBe(
+      'STUDENT_DATA_MISMATCH',
+    );
+    expect(JSON.stringify(response.body)).not.toContain(GUARDIAN_NAME);
+
+    const untouched = await prisma.student.findUniqueOrThrow({ where: { id: record.id } });
+    expect(untouched.userId).toBeNull();
+    expect(untouched.guardianConsentAt).toBeNull();
+    expect(untouched.guardianFullNameEncrypted).toBeNull();
   });
 
   it('answers 422 for a wrong IIN check digit and sends no SMS', async () => {

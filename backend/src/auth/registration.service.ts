@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { IdentityCrypto } from '../common/identity/identity-crypto.js';
 import { isMinor } from '../common/identity/iin.js';
 import { TransactionRunner } from '../prisma/transaction-runner.js';
-import type {
-  OtpSentResponse,
-  RegisterStudentInput,
-  StudentRegisteredResponse,
+import {
+  guardianRelations,
+  type OtpSentResponse,
+  type RegisterStudentInput,
+  type StudentRegisteredResponse,
 } from './auth.contracts.js';
 import { otpExpired } from './auth.errors.js';
 import { CLOCK, type Clock } from './clock.js';
@@ -27,6 +28,12 @@ const pendingRegistrationSchema = z.object({
   locale: z.enum(['kk', 'ru']),
   // When the form with the personal data consent was sent (server clock).
   consentAcceptedAt: z.iso.datetime(),
+  // Declared guardian consent of a student under 18 (FR-11); null for an adult.
+  // Missing in payloads saved before BE-23, so it defaults to null.
+  guardian: z
+    .object({ fullName: z.string(), relation: z.enum(guardianRelations) })
+    .nullable()
+    .default(null),
 });
 type PendingRegistration = z.infer<typeof pendingRegistrationSchema>;
 
@@ -75,6 +82,7 @@ export class RegistrationService {
       passwordHash,
       locale: input.locale,
       consentAcceptedAt: this.clock().toISOString(),
+      guardian: input.guardian,
     };
     const issued = await this.otp.issue({
       phoneHash,
@@ -122,6 +130,16 @@ export class RegistrationService {
       throw otpExpired();
     }
     const pending = this.decryptPending(row.payloadEncrypted);
+    const now = this.clock();
+    // FR-11: the declared consent counts from the moment the SMS code is confirmed.
+    const guardian =
+      pending.guardian === null
+        ? null
+        : {
+            fullNameEncrypted: this.crypto.encrypt(pending.guardian.fullName),
+            relation: pending.guardian.relation,
+            consentAt: now,
+          };
 
     const { userId, studentId } = await this.transactions.run(async (db) => {
       await this.otp.consume(row.id, db);
@@ -148,14 +166,25 @@ export class RegistrationService {
         db,
       );
       const linkedStudentId = await this.matching.linkOrCreate(
-        { userId: user.id, iin: pending.iin, phone: pending.phone, fullName: pending.fullName },
+        {
+          userId: user.id,
+          iin: pending.iin,
+          phone: pending.phone,
+          fullName: pending.fullName,
+          guardian,
+        },
         db,
       );
       return { userId: user.id, studentId: linkedStudentId };
     });
 
-    // FR-11: the account exists, guardian_consent_at stays empty; consent is a separate step.
-    return { userId, studentId, guardianConsentRequired: isMinor(pending.iin, this.clock()) };
+    // FR-11: under 18 consent is required by the register schema, so this is true only for
+    // a registration started before guardian consent was collected (BE-23).
+    return {
+      userId,
+      studentId,
+      guardianConsentRequired: isMinor(pending.iin, now) && guardian === null,
+    };
   }
 
   private decryptPending(payload: Uint8Array): PendingRegistration {

@@ -128,6 +128,7 @@ Above the limit the API answers 429 `{ "error": { "code": "TOO_MANY_REQUESTS", .
 - The seed does not reset the demo organization "Demo Pending School" to `pending` after an admin has verified it; to repeat the demo, verify another `pending` organization.
 - Rate limit counters are kept in the memory of one server instance: they reset on restart, and several instances would need a shared store.
 - `npm audit` reports vulnerabilities in dependencies. On 2026-12-07: frontend 11 (9 moderate, 1 high, 1 critical; mostly the ESLint / typescript-eslint tool chain), backend 6 (5 high, 1 critical; in `@nestjs/cli`, `prisma` / `@prisma/config`, `effect`, `minimatch`, `cross-spawn`).
+- Guardian consent for a student under 18 is declared, not verified: the student enters the guardian's full name and relation and confirms that the guardian agrees (`guardianConsent: true`). No SMS goes to the guardian; confirming the consent by an SMS code sent to the guardian's phone is future work. The `/register` form does not show the guardian fields yet (FE-20).
 - User data is never translated: event titles, free-text subjects, full names and organization names are shown as entered.
 - A form error that is already shown stays in the previous language after the interface language is switched, until the form is sent again.
 - Prettier is configured only in the backend (`backend/.prettierrc`, `printWidth` 100). The frontend has no Prettier config or dependency, and some lines in `src/` are longer than 100 characters.

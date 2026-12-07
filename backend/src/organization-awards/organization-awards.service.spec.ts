@@ -12,6 +12,7 @@ import type {
   OrganizationAwardsRepository,
 } from './organization-awards.repository.js';
 import { OrganizationAwardsService } from './organization-awards.service.js';
+import { ParticipantResolver } from './participant-resolver.js';
 
 const crypto = new IdentityCrypto(randomBytes(32).toString('hex'), randomBytes(32).toString('hex'));
 const db = {} as DbClient;
@@ -114,10 +115,13 @@ describe('OrganizationAwardsService', () => {
   };
   const service = new OrganizationAwardsService(
     repository as unknown as OrganizationAwardsRepository,
-    students as unknown as StudentRepository,
+    new ParticipantResolver(
+      students as unknown as StudentRepository,
+      audit as unknown as AuditLogRepository,
+      crypto,
+    ),
     audit as unknown as AuditLogRepository,
     transactions as unknown as TransactionRunner,
-    crypto,
   );
 
   beforeEach(() => {

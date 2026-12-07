@@ -125,7 +125,8 @@ Global changes proposed by an organization and decided by an admin.
 | `award_id` | `UUID` | FK | NOT NULL, ON DELETE RESTRICT | Award to change |
 | `requested_by` | `UUID` | FK | NOT NULL, ON DELETE RESTRICT | Organization user who filed the request |
 | `type` | `change_request_type` |  | NOT NULL | change_iin / revoke / merge_duplicates |
-| `payload` | `JSONB` |  | NULL | New values for the change (never contains IIN in plain text) |
+| `payload` | `JSONB` |  | NULL | Reserved, not used by the API (BE-26); never contains IIN in plain text |
+| `payload_encrypted` | `BYTEA` |  | NULL, CHECK `cr_change_iin_needs_payload` (`type <> 'change_iin' OR status <> 'pending' OR payload_encrypted IS NOT NULL`) | `change_iin` only: JSON `{ iin, fullName, phone }` with AES-256-GCM (same layout as `otp_codes.payload_encrypted`); set to NULL when the request is approved or rejected |
 | `reason` | `TEXT` |  | NOT NULL, CHECK (length(btrim(reason)) > 0) | Why the change is needed |
 | `status` | `change_request_status` |  | NOT NULL, DEFAULT 'pending' | pending / approved / rejected |
 | `reviewed_by` | `UUID` | FK | NULL, ON DELETE RESTRICT | Admin who decided |
@@ -328,7 +329,7 @@ PostgreSQL creates indexes automatically for primary keys and `UNIQUE` constrain
 | `students` | `UNIQUE (iin_hash)`, `UNIQUE (user_id)`, `(phone_hash)` | Award entry and registration matching by IIN; account to student; matching by phone |
 | `events` | `(organization_id)` | "My events" of an organization |
 | `awards` | `UNIQUE (organization_id, document_number)`, `(event_id)`, `(student_id)`, `(document_number)`, `(created_by)` | Duplicate document check within an organization; list awards of an event (FK); student profile; cross-organization duplicate check by the AI worker; FK |
-| `change_requests` | `(award_id)`, `(requested_by)`, `(reviewed_by)`, `(status, created_at)` | FKs; admin queue of pending requests, oldest first |
+| `change_requests` | `(award_id)`, `(requested_by)`, `(reviewed_by)`, `(status, created_at)`; partial UNIQUE `change_requests_one_pending_per_award` on `(award_id) WHERE status = 'pending'` (migration `add_change_request_payload_encrypted`) | FKs; admin queue of pending requests; at most one pending request per award (UC-4, BE-26) |
 | `share_links` | `UNIQUE (token_hash)`, `(student_id)` | Public verification lookup; "my links" |
 | `share_link_awards` | `PRIMARY KEY (share_link_id, award_id)`, `(award_id)` | Awards of a link; which links contain an award |
 | `otp_codes` | `(phone_hash, created_at)` | Rate limit "3 codes per hour per phone" and latest code lookup |

@@ -252,13 +252,19 @@ model Award {
   @@map("awards")
 }
 
+// BE-26 (UC-4, FR-6). `payload` (JSON) is not used: a change of IIN carries personal data,
+// so it is kept in payload_encrypted: JSON { iin, fullName, phone } with AES-256-GCM, like
+// otp_codes.payload_encrypted. It is cleared when the Admin approves or rejects the request.
+// Plus in migration.sql: one `pending` request per award (partial UNIQUE index) and a CHECK that
+// a pending `change_iin` request has its payload.
 model ChangeRequest {
-  id            String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  awardId       String              @map("award_id") @db.Uuid
-  requestedBy   String              @map("requested_by") @db.Uuid
-  type          ChangeRequestType
-  payload       Json?
-  reason        String
+  id               String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  awardId          String              @map("award_id") @db.Uuid
+  requestedBy      String              @map("requested_by") @db.Uuid
+  type             ChangeRequestType
+  payload          Json?
+  payloadEncrypted Bytes?              @map("payload_encrypted")
+  reason           String
   status        ChangeRequestStatus @default(pending)
   reviewedBy    String?             @map("reviewed_by") @db.Uuid
   reviewComment String?             @map("review_comment")

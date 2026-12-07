@@ -170,6 +170,7 @@ The use case diagram and the full tabular specifications (actors, pre/post-condi
   - A3. Admin rejects the request: a reason is required, award unchanged, decision logged.
   - A4. Award is already `revoked`: new requests are rejected with 409, except an Admin restore.
 - **Postconditions:** award status reflects the decision; audit log contains the full history.
+- **Current version (BE-26, §11 "Change requests"):** steps 1–4 and A2–A4 are implemented in the API for `revoke` and `change_iin`; there is no UI yet. One award has at most one `pending` request (409). `merge_duplicates` is not accepted (422) and the Admin restore is not built (see [limitations.md](limitations.md)).
 
 ### UC-5: Background AI review of new awards
 
@@ -200,7 +201,7 @@ Priority: **Must** = needed for the MVP demo; **Should** = planned for the MVP, 
 | FR-3 | The system shall let a verified organization create an event with title, date, level (`school`, `district`, `regional`, `national`, `international`) and subject. | Must | API test + browser e2e |
 | FR-4 | The system shall let a verified organization add an award to its own event with participant IIN, full name, phone, place, type (`diploma` / `certificate`) and document number, and shall reject a document number that already exists in the same organization (409). | Must | API test + DB unique constraint + browser e2e |
 | FR-5 | The system shall let an organization edit place, document number or event title of its own award, set the award status to `corrected`, and write the change to the audit log. A revoked award cannot be edited (409). Implemented in the API (`PATCH /awards/:id`, BE-25) and as the edit form in "Issued awards" on `/org` (FE-21, §10). | Should | API test (`organization-award-edit.e2e-spec.ts`) |
-| FR-6 | The system shall route a change of IIN, a revocation or a merge of duplicates through a change request that takes effect only after Admin approval. | Should | API test |
+| FR-6 | The system shall route a change of IIN, a revocation or a merge of duplicates through a change request that takes effect only after Admin approval. Implemented in the API for revocation and change of IIN (`/change-requests`, `/admin/change-requests`, BE-26, §11); merge of duplicates is not implemented yet. | Should | Unit + API test (`change-requests.service.spec.ts`, `change-requests.e2e-spec.ts`) |
 
 ### 6.2 Students
 
@@ -286,7 +287,7 @@ The full schema, ERD and design reasons are in [database-schema.md](database-sch
 | `students` | id, user_id, iin_hash, iin_encrypted, phone_hash, phone_encrypted, full_name, status, guardian_consent_at, guardian_relation, guardian_full_name_encrypted |
 | `events` | id, organization_id, title, event_date, level, subject |
 | `awards` | id, organization_id, event_id, student_id, place, type, document_number, status, created_by |
-| `change_requests` | id, award_id, requested_by, type, payload, reason, status, reviewed_by, review_comment |
+| `change_requests` | id, award_id, requested_by, type, payload, payload_encrypted, reason, status, reviewed_by, review_comment, reviewed_at |
 | `share_links` / `share_link_awards` | id, student_id, token_hash, expires_at, revoked_at / share_link_id, award_id |
 | `otp_codes` | id, phone_hash, iin_hash, code_hash, payload_encrypted, expires_at, attempts, status |
 | `audit_log` | id, actor_id, entity, entity_id, action, before, after, created_at |
@@ -308,6 +309,8 @@ Diagrams with triggers and guards: [diagrams/behavioral/state-machine-diagram.md
 | `active` / `corrected` | Change request approved (revoke) | Admin | `revoked` | audit log |
 | `revoked` | Admin restores | Admin | `corrected` | audit log |
 | `revoked` | Any other event | - | rejected | 409 |
+
+Current version: both "change request approved" rows are implemented (BE-26): a `revoke` request sets `revoked`, a `change_iin` request moves the award to the student with the new IIN and sets `corrected`. Neither queues an AI job: the AI payload has no student fields, so it would review the same data. "Admin restores" is not implemented.
 
 ### 9.2 Organization
 
@@ -345,6 +348,8 @@ Current version: every transition above is implemented: the registration request
 | (new) | Organization submits | `pending` |
 | `pending` | Admin approves | `approved` |
 | `pending` | Admin rejects (reason required) | `rejected` |
+
+Current version (BE-26): every transition is implemented (`POST /change-requests`, `PATCH /admin/change-requests/:id`). `approved` and `rejected` are final; any decision about them gives 409. The decision is a conditional update (`WHERE status = 'pending'`) on a locked row, and a partial UNIQUE index allows one `pending` request per award.
 
 ### 9.6 OTP code
 
@@ -437,8 +442,10 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | POST | `/events/:id/awards` | Add award; returns `OrganizationAward` | 201 | 401, 403, 404, 409, 422 | done |
 | GET | `/awards` | Own awards; returns `{ awards: OrganizationAward[] }` | 200 | 401, 403 | done |
 | PATCH | `/awards/:id` | Edit place, document number or event title of own award (UC-4 A1); returns `OrganizationAward` | 200 | 401, 403, 404, 409, 422 | done |
-| POST | `/change-requests` | Request global change | 201 | 403, 409 | planned |
-| PATCH | `/admin/change-requests/:id` | Approve / reject | 200 | 403, 422 | planned |
+| POST | `/change-requests` | Request a global change of own award: `revoke` or `change_iin` (UC-4); returns `OrganizationChangeRequest` | 201 | 401, 403, 404, 409, 422 | done |
+| GET | `/change-requests` | Change requests for own awards; returns `{ changeRequests: OrganizationChangeRequest[] }` | 200 | 401, 403 | done |
+| GET | `/admin/change-requests` | All change requests (role `admin` only), `pending` first; returns `{ changeRequests: AdminChangeRequest[] }` | 200 | 401, 403 | done |
+| PATCH | `/admin/change-requests/:id` | Approve or reject a `pending` request (UC-4 steps 3–4, A3); returns `AdminChangeRequest` | 200 | 401, 403, 404, 409, 422 | done |
 | GET | `/admin/ai-flags` | All AI flags (role `admin` only), `open` first; returns `{ flags: AdminAiFlag[] }` | 200 | 401, 403 | done |
 | PATCH | `/admin/ai-flags/:id` | Confirm or dismiss an `open` flag (UC-5 step 4); the award is not changed; returns `AdminAiFlag` | 200 | 401, 403, 404, 409, 422 | done |
 | GET | `/me/awards` | Student's own awards (role `student` only); returns `{ awards: StudentAward[] }`, see below | 200 | 401, 403 | done |
@@ -499,7 +506,7 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 - `AdminAiFlag` = `{ id, score (0–1, number), reasons, model (or null), status, createdAt (ISO 8601), award { documentNumber, type, place, status, event { title, date (YYYY-MM-DD), level }, organization { name } } }`. `reasons` is a list of `{ source: 'rule', code }` (`FUTURE_EVENT_DATE`, `DUPLICATE_DOCUMENT_NUMBER`, `MANY_AWARDS_FOR_EVENT`) and `{ source: 'llm', code: 'LLM_ASSESSMENT', details: string[] }` (model text, never translated). The server checks every stored item with Zod and drops an item of unknown shape. The answer never contains IIN, phone, full name, the student id or the award id. The award is read with an explicit `select` that has no student fields.
 - `GET /admin/ai-flags` lists every flag: `open` first (statuses in the order `open`, `confirmed`, `dismissed`), inside one status newest first. No query parameters and no pagination.
 - `PATCH /admin/ai-flags/:id` body `{ "status": "confirmed" | "dismissed" }`. `:id` must be a UUID, and `open` or any other value gives 422. Only an `open` flag can change; a flag that is already `confirmed` or `dismissed` gives 409 `AI_FLAG_STATUS_CONFLICT`. The change is a conditional update (`WHERE status = 'open'`), so of two parallel requests one gets 409. It sets `reviewed_by` = the admin, and in the same transaction writes an audit entry `entity = 'ai_flag'`, `action = 'status_change'`, `actor_id` = the admin, `before { status: 'open' }`, `after { status }`. 200 body: `AdminAiFlag`.
-- The award status is **not** changed by either decision (FR-23). Revoking or correcting the award after a confirmed flag is a separate human action (UC-5 step 5: change request, not implemented yet, see FR-6).
+- The award status is **not** changed by either decision (FR-23). Revoking or correcting the award after a confirmed flag is a separate human action (UC-5 step 5: a change request of the organization, see "Change requests" below).
 - Types: `backend/src/admin/admin-ai-flags.types.ts`.
 
 | Status | Code | When |
@@ -526,6 +533,30 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | 409 | `AWARD_REVOKED` | `PATCH /awards/:id` for a `revoked` award (UC-4 A4) |
 | 409 | `PARTICIPANT_DATA_MISMATCH` | The IIN is known, but the full name or phone differs (UC-2 A4); one text for both cases |
 | 422 | `VALIDATION_ERROR` | Invalid IIN, phone, date or a missing field (UC-2 A3); for `PATCH /awards/:id` an empty body, an unknown field or a wrong value |
+
+**Change requests (UC-4, FR-6, §9.5; BE-26).** `/change-requests` uses `SessionGuard` + `RolesGuard` with `@Roles('organization')` and, like `/awards`, answers 403 `ORGANIZATION_NOT_VERIFIED` unless the organization is `verified`. `/admin/change-requests` uses `@Roles('admin')`. No session gives 401 `UNAUTHORIZED`, another role 403 `FORBIDDEN`. All four routes have the default rate limit (`RATE_LIMIT_DEFAULT`, NFR-7). Types: `backend/src/change-requests/change-requests.types.ts`.
+- `POST /change-requests` body: `awardId` (UUID), `type` and `reason` (trimmed, 1–1000). `type: 'revoke'` takes nothing else. `type: 'change_iin'` needs `payload { iin, fullName, phone }` with the same rules as `POST /events/:id/awards` (IIN format and check digit, Kazakhstan mobile, name 1–255). Any other field, `type: 'merge_duplicates'` (not implemented) or an empty reason give 422. The award row is locked (`SELECT ... FOR UPDATE`). Then, in this order: unknown award 404 `NOT_FOUND`; another organization's award 403 `FORBIDDEN` (A2); a `revoked` award 409 `AWARD_REVOKED` (A4); a `pending` request for this award already exists 409 `CHANGE_REQUEST_PENDING` (also when a partial UNIQUE index catches a parallel request). For `change_iin`: the award's student already has this IIN (HMAC compared) 409 `SAME_IIN`; the IIN is known with another normalized name or phone 409 `PARTICIPANT_DATA_MISMATCH` (UC-2 A4). The request is saved as `pending`. The `change_iin` payload is stored only as `payload_encrypted` (JSON with AES-256-GCM, NFR-5); the `payload` JSON column stays empty. In the same transaction: audit `change_request` / `create`, `actor_id` = the staff user, `after { awardId, type, status: 'pending' }`. 201 body: `OrganizationChangeRequest` = `{ id, type, status, reason, reviewComment, createdAt, reviewedAt, award { id, documentNumber, status, event { title, date } } }`.
+- `GET /change-requests` lists the requests for every award of the organization (filed by any of its staff), newest first.
+- `GET /admin/change-requests` lists every request: `pending` first (then `approved`, `rejected`), inside one status newest first; no query parameters and no pagination. `AdminChangeRequest` = `{ id, type, status, reason, reviewComment, createdAt, reviewedAt, organization { name }, award { documentNumber, type, place, status, event { title, date, level } } }`.
+- `PATCH /admin/change-requests/:id` body `{ decision: 'approve' | 'reject', comment? }`; `comment` is trimmed, 1–1000, and required for `reject` (A3); a missing comment, an unknown field or a `:id` that is not a UUID give 422. The request row is locked; an unknown id gives 404 `NOT_FOUND`, a request that is not `pending` 409 `CHANGE_REQUEST_STATUS_CONFLICT`. In one transaction:
+  - `reject`: the award is not touched.
+  - `approve` + `revoke`: the award (locked) goes from `active` / `corrected` to `revoked`; audit `award` / `status_change`, `before { status }`, `after { status: 'revoked', changeRequestId }`.
+  - `approve` + `change_iin`: the payload is decrypted in memory, `SAME_IIN` and `PARTICIPANT_DATA_MISMATCH` are checked again (the request stays `pending` on 409). The student is found by IIN hash or created as `unclaimed` (IIN and phone encrypted, audit `student` / `create`), exactly as when an award is issued. The award moves to that student and becomes `corrected`; audit `award` / `update`, `before { studentId, status }`, `after { studentId, status: 'corrected', changeRequestId }`. The old student record is kept.
+  - Then the request gets `approved` or `rejected`, `reviewed_by` = the admin, `reviewed_at` = now, `review_comment`, and `payload_encrypted` is cleared (conditional update `WHERE status = 'pending'`, so of two parallel decisions one gets 409). Audit `change_request` / `status_change`, `before { status: 'pending' }`, `after { status, reviewComment }`. 200 body: `AdminChangeRequest`.
+- An approved `revoke` gives the student's `GET /me/awards` its `revokeReason` (the request's `reason`). No AI job is queued (§9.1). Awards are never deleted (FR-19).
+- No answer, audit entry or log line contains IIN, phone, the participant's full name or the student id; for `change_iin` neither the organization nor the Admin gets the new IIN back, only the fact of the change. The Admin view has no award id.
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `FORBIDDEN` | `POST /change-requests` for another organization's award (UC-4 A2) |
+| 403 | `ORGANIZATION_NOT_VERIFIED` | `/change-requests` by an organization that is not `verified` |
+| 404 | `NOT_FOUND` | Unknown award in `POST /change-requests`; unknown request in `PATCH /admin/change-requests/:id` |
+| 409 | `AWARD_REVOKED` | The award is `revoked` (UC-4 A4) |
+| 409 | `CHANGE_REQUEST_PENDING` | The award already has a `pending` request |
+| 409 | `CHANGE_REQUEST_STATUS_CONFLICT` | The request is not `pending`, or a parallel decision was first |
+| 409 | `SAME_IIN` | `change_iin` to the IIN the award already has |
+| 409 | `PARTICIPANT_DATA_MISMATCH` | `change_iin` to a known IIN with another name or phone (on submit and on approval) |
+| 422 | `VALIDATION_ERROR` | Wrong body (missing or blank reason, `merge_duplicates`, bad IIN or phone, unknown field), `reject` without a comment, an id that is not a UUID |
 
 Every error uses one body format: `{ "error": { "code": "...", "message": "..." } }`.
 

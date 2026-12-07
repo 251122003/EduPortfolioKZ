@@ -28,6 +28,11 @@ vi.mock('../../api/admin', () => ({
   updateOrganizationStatus: vi.fn(),
 }));
 
+vi.mock('../../api/changeRequests', () => ({
+  getChangeRequests: () => Promise.resolve({ changeRequests: [] }),
+  getAdminChangeRequests: () => Promise.resolve({ changeRequests: [] }),
+}));
+
 const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null };
 const admin: MeResponse = { userId: 'u3', role: 'admin', locale: 'ru', studentId: null, organization: null, fullName: null };
 

@@ -67,6 +67,13 @@ Examples: `feat(auth): add student registration with SMS code`, `fix(otp): expir
 - If a request conflicts with the rules above, stop and ask instead of guessing.
 - Keep answers and code simple and direct.
 
+## Rules for every task
+
+- Git: run only `git status` and `git diff`. The author makes commits, branches and pushes.
+- A new backend `*.types.ts` file imported by `src/types/api.ts` needs its own `COPY` line in the frontend stage of the `Dockerfile`, or the image build fails.
+- Any change in behavior requires updating `docs/specifications.md`.
+- Before finishing, run in the root: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`; and in `backend/`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
+
 ## Verification loop (before every commit)
 
 1. Run `npm run lint`, `npm run typecheck`, `npm test`. All must pass; coverage stays at 80% or above.

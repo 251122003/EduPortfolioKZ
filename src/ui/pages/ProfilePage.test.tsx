@@ -21,6 +21,14 @@ vi.mock('../../api/awards', () => ({
   getMyAwards: vi.fn(),
 }));
 
+// The "share awards" block under the list loads the links (tested in ShareLinksContainer.test.tsx).
+vi.mock('../../api/shareLinks', () => ({
+  createShareLink: vi.fn(),
+  listShareLinks: vi.fn(() => new Promise(() => undefined)),
+  revokeShareLink: vi.fn(),
+  getVerification: vi.fn(),
+}));
+
 function renderProfile(state?: unknown): void {
   const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/me', state }] });
   render(<RouterProvider router={router} />);

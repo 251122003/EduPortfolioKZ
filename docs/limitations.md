@@ -25,7 +25,7 @@ Status on 2026-12-07, based on the code in this repository rather than on the pl
 - **Rate-limit counters live in the memory of one server instance.** They reset on restart, and running several instances would need a shared store such as Redis.
 - **Locally, tests write to the development database.** Backend e2e tests and the Playwright test use `DATABASE_URL` from `backend/.env` (CI runs the backend e2e tests against a fresh database). Their cleanup cannot remove awards or audit rows (the triggers block it), so test data accumulates. There is no separate test database.
 - **The TRUNCATE triggers on `audit_log` and `awards` are not tested.** TRUNCATE takes an ACCESS EXCLUSIVE lock on the table, and the e2e files run in parallel in CI, so such a test could make other tests time out. On `awards`, PostgreSQL also checks the foreign keys that point at the table before the trigger runs, so a plain TRUNCATE fails without reaching it. The UPDATE and DELETE triggers are tested.
-- **No load test has been run** (NFR-1: p95 under 1.5 s with 50 users is not measured).
+- **Performance was measured only on a local machine** (NFR-1, [load-test.md](load-test.md)). With 50 connections for 20 s and rate limits raised, `GET /api/health` had p99 86 ms and `GET /v/:token` had p99 191 ms, with no errors. Render (free plan, cold starts) was not measured, and neither were `GET /me/awards` or award creation.
 - **Data is hosted on Render, outside Kazakhstan**, so the data-residency part of NFR-6 is not met.
 - **No security headers.** There is no helmet, CSP or HSTS, and HTTPS is provided by Render rather than enforced by the app.
 - **`npm audit` reports vulnerable dependencies.** On 2026-12-07 the frontend had 11 (mostly in the ESLint tool chain) and the backend had 6 (in `@nestjs/cli`, `prisma`, `effect`, `minimatch` and `cross-spawn`).
@@ -95,7 +95,7 @@ Status: **Done**, **Partial** or **Not done**. Backend unit tests (`*.spec.ts`) 
 
 | ID | Requirement (short) | Status | Verified by |
 |---|---|---|---|
-| NFR-1 | Performance: p95 under 1.5 s with 50 users | Not done (not measured) | none |
+| NFR-1 | Performance: p95 under 1.5 s with 50 users | Partial: met locally for `/api/health` and `/v/:token`; not measured on Render (free plan), and profile and award creation not measured | `docs/load-test.md` (autocannon, local machine) |
 | NFR-2 | Usable from a 360 px screen | Partial | manual check only |
 | NFR-3 | Strict TypeScript, Zod at the boundary | Done | `npm run typecheck`, `npm run lint`, `zod-validation.pipe.spec.ts`, CI (`.github/workflows/ci.yml`) |
 | NFR-4 | At least 80% coverage | Done: both apps fail below 80% (`vite.config.ts`, `backend/vitest.config.ts`; backend unit tests only), enforced in CI | `npm run test:cov`, CI (`.github/workflows/ci.yml`) |

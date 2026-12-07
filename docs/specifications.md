@@ -307,7 +307,7 @@ Diagrams with triggers and guards: [diagrams/behavioral/state-machine-diagram.md
 | `verified` | Admin suspends | `suspended` |
 | `suspended` | Admin reinstates | `verified` |
 
-Current version: the registration request (`POST /organizations`, BE-21) and `pending` → `verified` (`PATCH /admin/organizations/:id`, BE-09) are implemented. Rejection, suspension and reinstatement are not implemented yet.
+Current version: every transition above is implemented: the registration request (`POST /organizations`, BE-21), and approval, rejection, suspension and reinstatement (`PATCH /admin/organizations/:id`, BE-09, BE-22). Any other transition, including one to the same status, gives 409. `rejected` is final. The table lives in one place in the code (`backend/src/admin/organization-status-transitions.ts`).
 
 ### 9.3 Student record
 
@@ -408,8 +408,7 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | GET | `/auth/me` | Current user: `{ userId, role, locale, studentId, organization }`, no IIN or phone | 200 | 401 | done |
 | POST | `/organizations` | Submit organization request with its first staff account (public); returns `{ id, status: 'pending' }` | 201 | 409, 422, 429 | done |
 | GET | `/admin/organizations` | All organizations (role `admin` only); returns `{ organizations: AdminOrganization[] }` | 200 | 401, 403 | done |
-| PATCH | `/admin/organizations/:id` | Verify a pending organization (`pending` → `verified` only); returns `AdminOrganization` | 200 | 401, 403, 404, 409, 422 | done |
-| PATCH | `/admin/organizations/:id` | Reject, suspend, reinstate | 200 | 403, 404 | planned |
+| PATCH | `/admin/organizations/:id` | Change organization status: verify, reject, suspend, reinstate (§9.2); returns `AdminOrganization` | 200 | 401, 403, 404, 409, 422 | done |
 | POST | `/events` | Create event; returns `OrganizationEvent` | 201 | 401, 403, 422 | done |
 | GET | `/events` | Own events; returns `{ events: OrganizationEvent[] }` | 200 | 401, 403 | done |
 | POST | `/events/:id/awards` | Add award; returns `OrganizationAward` | 201 | 401, 403, 404, 409, 422 | done |
@@ -438,15 +437,16 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | 422 | `VALIDATION_ERROR` | Wrong BIN format, unknown type, invalid email, password shorter than 8 or empty, empty name or contact, contact with a phone number |
 | 429 | `TOO_MANY_REQUESTS` | More than `RATE_LIMIT_STRICT` requests per minute from one IP |
 
-**Admin organizations (FR-2, partial; BE-09).** `/admin/organizations` uses `SessionGuard` + `RolesGuard` with `@Roles('admin')`: no session gives 401 `UNAUTHORIZED`, a student or organization gets 403 `FORBIDDEN`. Both routes have the default rate limit (`RATE_LIMIT_DEFAULT`, 60 requests per minute per IP and per endpoint, NFR-7).
+**Admin organizations (FR-2; BE-09, BE-22).** `/admin/organizations` uses `SessionGuard` + `RolesGuard` with `@Roles('admin')`: no session gives 401 `UNAUTHORIZED`, a student or organization gets 403 `FORBIDDEN`. Both routes have the default rate limit (`RATE_LIMIT_DEFAULT`, 60 requests per minute per IP and per endpoint, NFR-7).
 - `AdminOrganization` is `{ id, name, status, createdAt (ISO 8601) }`; BIN, type and contact are not returned. `GET /admin/organizations` lists every organization: `pending` first (statuses in the order `pending`, `verified`, `rejected`, `suspended`), inside one status newest first. No query parameters and no pagination.
-- `PATCH /admin/organizations/:id` body `{ "status": "verified" }`. `:id` must be a UUID and `status` one of `pending` / `verified` / `rejected` / `suspended` (otherwise 422). Only `pending` → `verified` is allowed; any other transition, including verifying an already `verified` organization, gives 409. The status is changed with a conditional update (`WHERE status = 'pending'`), so of two parallel requests one gets 409. In the same transaction an audit entry is written: `entity = 'organization'`, `action = 'status_change'`, `actor_id` = the admin, `before { status: 'pending' }`, `after { status: 'verified' }`.
+- `PATCH /admin/organizations/:id` body `{ "status": "<new status>" }`. `:id` must be a UUID and `status` one of `pending` / `verified` / `rejected` / `suspended` (otherwise 422). Allowed transitions (§9.2): `pending` → `verified` (verify), `pending` → `rejected` (reject), `verified` → `suspended` (suspend), `suspended` → `verified` (reinstate). Any other transition, including one to the same status or any change of a `rejected` organization, gives 409. The status is changed with a conditional update (`WHERE status = <status read before>`), so of two parallel requests one gets 409. In the same transaction an audit entry is written: `entity = 'organization'`, `action = 'status_change'`, `actor_id` = the admin, `before { status: <old> }`, `after { status: <new> }`; it has no BIN, contact or email.
+- A `rejected` or `suspended` organization can still sign in and sees its status in `GET /auth/me`, but `/events` and `/awards` answer 403 `ORGANIZATION_NOT_VERIFIED`, because the status is checked on every request (an open session is affected at once). After reinstatement it works again.
 - The seed (`npx prisma db seed`) creates the demo organization "Demo Pending School" (BIN `260140000002`) with status `pending` and no staff account. A second run leaves an existing row as it is, so an organization already verified on a demo stays `verified`.
 
 | Status | Code | When |
 |---|---|---|
 | 404 | `NOT_FOUND` | Unknown organization id |
-| 409 | `ORGANIZATION_STATUS_CONFLICT` | Any transition other than `pending` → `verified`, or the organization is no longer `pending` |
+| 409 | `ORGANIZATION_STATUS_CONFLICT` | Transition not in §9.2 (including the same status), or the status was changed by a parallel request |
 | 422 | `VALIDATION_ERROR` | `:id` is not a UUID, or `status` is missing or unknown |
 
 **Organization events and awards (UC-2, FR-2 – FR-4, FR-21).** `/events`, `/events/:id/awards` and `/awards` use `SessionGuard` + `RolesGuard` with `@Roles('organization')`: no session gives 401, a student or admin gets 403 `FORBIDDEN`. Every request, reads included, also checks that the user's organization is `verified`; otherwise 403 `ORGANIZATION_NOT_VERIFIED`.

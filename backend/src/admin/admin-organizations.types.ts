@@ -18,7 +18,10 @@ export interface AdminOrganizationsResponse {
   organizations: AdminOrganization[];
 }
 
-/** What the client sends to PATCH /admin/organizations/:id. Only `verified` is accepted for now. */
+/**
+ * What the client sends to PATCH /admin/organizations/:id. Allowed (§9.2): pending -> verified,
+ * pending -> rejected, verified -> suspended, suspended -> verified; anything else is 409.
+ */
 export interface UpdateOrganizationStatusRequest {
   status: OrgStatusName;
 }

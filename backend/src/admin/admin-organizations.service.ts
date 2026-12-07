@@ -11,8 +11,9 @@ import {
   type AdminOrganizationRow,
   AdminOrganizationsRepository,
 } from './admin-organizations.repository.js';
+import { canChangeOrganizationStatus } from './organization-status-transitions.js';
 
-// BE-09 (reduced FR-2): the admin lists organizations and verifies a pending one.
+// BE-09, BE-22 (FR-2): the admin lists organizations and verifies, rejects, suspends or reinstates one.
 // The status change and its audit entry are written in one transaction.
 @Injectable()
 export class AdminOrganizationsService {
@@ -29,8 +30,9 @@ export class AdminOrganizationsService {
   }
 
   /**
-   * PATCH /admin/organizations/:id. Only pending -> verified is allowed:
-   * 404 for an unknown id, 409 for any other transition (including a repeated one).
+   * PATCH /admin/organizations/:id. Only the transitions of §9.2 are allowed
+   * (organization-status-transitions.ts): 404 for an unknown id, 409 for any other transition
+   * (including the same status) or when a parallel request changed the status first.
    */
   async updateStatus(
     adminId: string,
@@ -42,11 +44,12 @@ export class AdminOrganizationsService {
       if (organization === null) {
         throw organizationNotFound();
       }
-      if (organization.status !== 'pending' || status !== 'verified') {
+      const previous = organization.status;
+      if (!canChangeOrganizationStatus(previous, status)) {
         throw organizationStatusConflict();
       }
-      // A parallel request may have verified it after the read above.
-      if (!(await this.repository.verifyIfPending(organizationId, db))) {
+      // A parallel request may have changed the status after the read above.
+      if (!(await this.repository.changeStatusIf(organizationId, previous, status, db))) {
         throw organizationStatusConflict();
       }
       await this.audit.record(
@@ -55,12 +58,12 @@ export class AdminOrganizationsService {
           entity: 'organization',
           entityId: organizationId,
           action: 'status_change',
-          before: { status: 'pending' },
-          after: { status: 'verified' },
+          before: { status: previous },
+          after: { status },
         },
         db,
       );
-      return { ...organization, status: 'verified' as const };
+      return { ...organization, status };
     });
     return toAdminOrganization(updated);
   }

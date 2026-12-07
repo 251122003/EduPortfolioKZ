@@ -9,10 +9,10 @@ export function organizationNotFound(): HttpException {
   });
 }
 
-// BE-09: only pending -> verified is allowed; any other transition, or a repeated one, is a conflict.
+// BE-09, BE-22: a transition outside §9.2 (including the same status), or one that lost a race.
 export function organizationStatusConflict(): HttpException {
   return new ConflictException({
     code: 'ORGANIZATION_STATUS_CONFLICT',
-    message: 'Only a pending organization can be verified',
+    message: 'This organization status change is not allowed',
   });
 }

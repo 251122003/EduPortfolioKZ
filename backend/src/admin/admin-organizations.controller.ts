@@ -15,7 +15,7 @@ import {
 } from './admin-organizations.contracts.js';
 import { AdminOrganizationsService } from './admin-organizations.service.js';
 
-// BE-09: the admin lists organizations and verifies a pending one.
+// BE-09, BE-22: the admin lists organizations and changes their status (§9.2).
 // Rate limit: no own decorator, so the global default from BE-15 applies
 // (RATE_LIMIT_DEFAULT, 60 requests per minute per IP and per endpoint).
 @Controller('admin/organizations')

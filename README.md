@@ -122,7 +122,7 @@ Above the limit the API answers 429 `{ "error": { "code": "TOO_MANY_REQUESTS", .
 ## Known limitations
 
 - Events cannot be edited or deleted: the API has only `POST /api/events` and `GET /api/events`.
-- The admin API only lists organizations (`GET /api/admin/organizations`, no pagination) and verifies a `pending` one (`PATCH /api/admin/organizations/:id`). Rejection, suspension, change requests and AI flags are out of scope for now; the admin page `/admin` only lists organizations and verifies a `pending` one.
+- The admin API lists organizations (`GET /api/admin/organizations`, no pagination) and verifies, rejects, suspends or reinstates one (`PATCH /api/admin/organizations/:id`). The admin page `/admin` only lists organizations and verifies a `pending` one; buttons for reject, suspend and reinstate are not there yet. Change requests and AI flags are out of scope for now.
 - Organizations register through the page `/register/organization` (`POST /api/organizations`); the request stays `pending` until an admin verifies it. The staff email is not confirmed, and only one staff account is created per organization.
 - `POST /api/organizations` answers 409 `ORGANIZATION_BIN_EXISTS` or `LOGIN_EXISTS`, so a caller can learn whether a BIN or an email is already registered (an accepted trade-off for clear errors; limited by the strict rate limit).
 - The seed does not reset the demo organization "Demo Pending School" to `pending` after an admin has verified it; to repeat the demo, verify another `pending` organization.

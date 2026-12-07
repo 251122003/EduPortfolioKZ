@@ -29,20 +29,20 @@ describe('AdminOrganizationsRepository', () => {
     expect(prisma.organization.findUnique).toHaveBeenCalledWith({ where: { id: 'org-1' }, select });
   });
 
-  it('verifies only a pending organization and uses the given transaction client', async () => {
+  it('changes the status only while it is still the expected one, in the given transaction', async () => {
     const tx = { organization: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) } };
-    await expect(repository.verifyIfPending('org-1', tx as unknown as DbClient)).resolves.toBe(
-      true,
-    );
+    await expect(
+      repository.changeStatusIf('org-1', 'verified', 'suspended', tx as unknown as DbClient),
+    ).resolves.toBe(true);
     expect(tx.organization.updateMany).toHaveBeenCalledWith({
-      where: { id: 'org-1', status: 'pending' },
-      data: { status: 'verified' },
+      where: { id: 'org-1', status: 'verified' },
+      data: { status: 'suspended' },
     });
     expect(prisma.organization.updateMany).not.toHaveBeenCalled();
   });
 
-  it('reports false when the organization is no longer pending', async () => {
+  it('reports false when the status was changed by someone else', async () => {
     prisma.organization.updateMany.mockResolvedValue({ count: 0 });
-    await expect(repository.verifyIfPending('org-1')).resolves.toBe(false);
+    await expect(repository.changeStatusIf('org-1', 'pending', 'verified')).resolves.toBe(false);
   });
 });

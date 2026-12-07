@@ -95,20 +95,23 @@ export function FormField({ id, label, hint, error, ...inputProps }: FieldProps)
   );
 }
 
-/** Checkbox with the label on the right and an error under it. */
+/**
+ * Checkbox with the label on the right and an error under it.
+ * The label is part of the tap target, so the row is at least 44 px high.
+ */
 export function CheckboxField({ id, label, error, ...inputProps }: Omit<FieldProps, 'hint'>): ReactElement {
   return (
     <div className="space-y-1">
-      <div className="flex items-start gap-2">
+      <div className="flex min-h-11 items-start gap-3">
         <input
           id={id}
           type="checkbox"
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, undefined, error)}
-          className="mt-1 size-4 accent-primary"
+          className="mt-3 size-5 shrink-0 accent-primary"
           {...inputProps}
         />
-        <label htmlFor={id} className="text-sm text-ink">
+        <label htmlFor={id} className="block min-h-11 flex-1 py-3 text-sm text-ink">
           {label}
         </label>
       </div>

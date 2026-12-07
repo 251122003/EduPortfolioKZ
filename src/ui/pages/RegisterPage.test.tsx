@@ -1,9 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../../api/auth';
 import { ApiError } from '../../api/http';
 import { routes } from '../../router';
+import { useAdminOrganizationsStore } from '../../stores/adminOrganizationsStore';
+import { useAwardsStore } from '../../stores/awardsStore';
+import { useEventsStore } from '../../stores/eventsStore';
+import { useLanguageStore } from '../../stores/languageStore';
+import { useOrganizationStore } from '../../stores/organizationStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import type { OtpSentResponse } from '../../types/api';
 
@@ -88,7 +93,8 @@ describe('RegisterPage', () => {
   });
 
   it('sends the form once the IIN is fixed', async () => {
-    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    // Never answers, so the page stays on /register for the last check (no race with navigation).
+    vi.mocked(authApi.registerStudent).mockReturnValue(new Promise(() => undefined));
     renderAt('/register');
     fillValidForm();
     type('ИИН', '080101500123');
@@ -203,5 +209,243 @@ describe('RegisterPage', () => {
 
     resolve({ otpId: 'otp-1' });
     await waitFor(() => expect(router.state.location.pathname).toBe('/register/otp'));
+  });
+});
+
+// Born 15 May 2010: under 18 on the fixed test day. 080101500125 (fillValidForm) is an adult.
+const MINOR_IIN = '100515550011';
+const ADULT_IIN = '080101500125';
+const STUDENT_CONSENT = 'Я согласен(на) на сбор и обработку моих персональных данных';
+const GUARDIAN_CONSENT = 'Родитель или опекун согласен на обработку персональных данных';
+
+const guardianBlock = (): HTMLElement | null =>
+  screen.queryByRole('group', { name: 'Согласие родителя или опекуна' });
+
+function fillGuardian(): void {
+  type('ФИО опекуна', ' Иванова Мария ');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Кем приходится' }), {
+    target: { value: 'mother' },
+  });
+  fireEvent.click(screen.getByRole('checkbox', { name: GUARDIAN_CONSENT }));
+}
+
+function sentBody(): Record<string, unknown> {
+  const call = vi.mocked(authApi.registerStudent).mock.calls[0];
+  if (call === undefined) throw new Error('registerStudent was not called');
+  return { ...call[0] };
+}
+
+describe('RegisterPage guardian block (FR-11, UC-1 A6)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    // Only Date is faked, so waitFor and promises keep real timers.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T10:00:00Z'));
+    useSessionStore.setState({ user: null, checked: true, loading: false, error: null });
+    useLanguageStore.setState({ language: 'ru' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows no block for an adult and sends no guardian fields', async () => {
+    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    renderAt('/register');
+    fillValidForm();
+    expect(guardianBlock()).not.toBeInTheDocument();
+
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(authApi.registerStudent).toHaveBeenCalledTimes(1));
+    const body = sentBody();
+    expect(body).not.toHaveProperty('guardianFullName');
+    expect(body).not.toHaveProperty('guardianRelation');
+    expect(body).not.toHaveProperty('guardianConsent');
+  });
+
+  it('shows no block while the IIN is incomplete', () => {
+    renderAt('/register');
+    type('ИИН', MINOR_IIN.slice(0, 11));
+    expect(guardianBlock()).not.toBeInTheDocument();
+  });
+
+  it('shows the block for a minor and does not send it empty', () => {
+    renderAt('/register');
+    fillValidForm();
+    type('ИИН', MINOR_IIN);
+
+    const block = guardianBlock();
+    expect(block).toBeInTheDocument();
+    fireEvent.click(submitButton());
+
+    const fullName = screen.getByLabelText('ФИО опекуна');
+    expect(fullName).toHaveAttribute('aria-invalid', 'true');
+    expect(fullName).toHaveAccessibleDescription('Заполните это поле');
+    expect(fullName).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Кем приходится' })).toHaveAccessibleDescription(
+      'Выберите, кем приходится опекун',
+    );
+    expect(screen.getByRole('checkbox', { name: GUARDIAN_CONSENT })).toHaveAccessibleDescription(
+      'Без согласия родителя или опекуна регистрация невозможна',
+    );
+    expect(authApi.registerStudent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ФИО опекуна', 'guardianFullName'],
+    ['Кем приходится', 'guardianRelation'],
+    [GUARDIAN_CONSENT, 'guardianConsent'],
+  ])('does not send the form when only "%s" is missing', (label) => {
+    renderAt('/register');
+    fillValidForm();
+    type('ИИН', MINOR_IIN);
+    fillGuardian();
+    if (label === 'ФИО опекуна') type(label, '  ');
+    if (label === 'Кем приходится') {
+      fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value: '' } });
+    }
+    if (label === GUARDIAN_CONSENT) fireEvent.click(screen.getByRole('checkbox', { name: label }));
+
+    fireEvent.click(submitButton());
+
+    expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(label)).toHaveFocus();
+    expect(authApi.registerStudent).not.toHaveBeenCalled();
+  });
+
+  it('sends the three guardian fields for a minor', async () => {
+    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    const router = renderAt('/register');
+    fillValidForm();
+    type('ИИН', MINOR_IIN);
+    fillGuardian();
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/register/otp'));
+    expect(authApi.registerStudent).toHaveBeenCalledWith({
+      iin: MINOR_IIN,
+      fullName: 'Иванов Иван Иванович',
+      phone: '+7 701 234 56 78',
+      password: 'secret123',
+      locale: 'ru',
+      consent: true,
+      guardianFullName: 'Иванова Мария',
+      guardianRelation: 'mother',
+      guardianConsent: true,
+    });
+  });
+
+  it('hides and clears the block when the IIN changes to an adult', async () => {
+    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    renderAt('/register');
+    fillValidForm();
+    type('ИИН', MINOR_IIN);
+    fillGuardian();
+
+    type('ИИН', ADULT_IIN);
+    expect(guardianBlock()).not.toBeInTheDocument();
+
+    type('ИИН', MINOR_IIN);
+    expect(screen.getByLabelText('ФИО опекуна')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Кем приходится' })).toHaveValue('');
+    expect(screen.getByRole('checkbox', { name: GUARDIAN_CONSENT })).not.toBeChecked();
+
+    fillGuardian();
+    type('ИИН', ADULT_IIN);
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(authApi.registerStudent).toHaveBeenCalledTimes(1));
+    const body = sentBody();
+    expect(body).not.toHaveProperty('guardianFullName');
+    expect(body).not.toHaveProperty('guardianRelation');
+    expect(body).not.toHaveProperty('guardianConsent');
+  });
+
+  it('shows the block with errors when the server names guardian fields in a 422', async () => {
+    vi.mocked(authApi.registerStudent).mockRejectedValue(
+      new ApiError(
+        422,
+        'VALIDATION_ERROR',
+        'guardianFullName: Guardian full name is required; guardianConsent: Guardian consent is required',
+      ),
+    );
+    renderAt('/register');
+    fillValidForm();
+    expect(guardianBlock()).not.toBeInTheDocument();
+    fireEvent.click(submitButton());
+
+    expect(await screen.findByRole('group', { name: 'Согласие родителя или опекуна' })).toBeInTheDocument();
+    const fullName = screen.getByLabelText('ФИО опекуна');
+    expect(fullName).toHaveAccessibleDescription('Заполните это поле');
+    await waitFor(() => expect(fullName).toHaveFocus());
+    expect(screen.getByRole('checkbox', { name: GUARDIAN_CONSENT })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('combobox', { name: 'Кем приходится' })).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    fillGuardian();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(authApi.registerStudent).toHaveBeenCalledTimes(2));
+    expect(sentBody()).not.toHaveProperty('guardianFullName');
+    expect(vi.mocked(authApi.registerStudent).mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({ guardianFullName: 'Иванова Мария', guardianConsent: true }),
+    );
+  });
+
+  it('keeps the old behavior for a 422 about other fields', async () => {
+    vi.mocked(authApi.registerStudent).mockRejectedValue(
+      new ApiError(422, 'VALIDATION_ERROR', 'phone: Invalid phone'),
+    );
+    renderAt('/register');
+    fillValidForm();
+    fireEvent.click(submitButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Проверьте правильность заполнения полей');
+    expect(guardianBlock()).not.toBeInTheDocument();
+  });
+
+  it('shows the block in Kazakh', () => {
+    useLanguageStore.setState({ language: 'kk' });
+    renderAt('/register');
+    type('ЖСН', MINOR_IIN);
+
+    expect(screen.getByRole('group', { name: 'Ата-ананың немесе қамқоршының келісімі' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Қамқоршының аты-жөні')).toBeInTheDocument();
+    const relation = screen.getByRole('combobox', { name: 'Кім болып келеді' });
+    expect(within(relation).getByRole('option', { name: 'Анасы' })).toHaveValue('mother');
+    expect(within(relation).getByRole('option', { name: 'Әкесі' })).toHaveValue('father');
+    expect(within(relation).getByRole('option', { name: 'Заңды өкілі' })).toHaveValue('guardian');
+    expect(
+      screen.getByRole('checkbox', { name: 'Ата-ана немесе қамқоршы дербес деректерді өңдеуге келіседі' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('ФИО опекуна')).not.toBeInTheDocument();
+  });
+
+  it('keeps the guardian name out of stores, router state and storage', async () => {
+    vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+    const router = renderAt('/register');
+    fillValidForm();
+    type('ИИН', MINOR_IIN);
+    fillGuardian();
+    expect(screen.getByRole('checkbox', { name: STUDENT_CONSENT })).toBeChecked();
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/register/otp'));
+    expect(router.state.location.state).toEqual({ otpId: 'otp-1' });
+    const stores = [
+      useSessionStore.getState(),
+      useLanguageStore.getState(),
+      useAwardsStore.getState(),
+      useEventsStore.getState(),
+      useOrganizationStore.getState(),
+      useAdminOrganizationsStore.getState(),
+    ];
+    for (const state of stores) {
+      expect(JSON.stringify(state)).not.toContain('Мария');
+      expect(JSON.stringify(state)).not.toContain('mother');
+    }
+    const storage = JSON.stringify({ ...localStorage, ...sessionStorage });
+    expect(storage).not.toContain('Мария');
   });
 });

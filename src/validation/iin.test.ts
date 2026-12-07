@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkIin, normalizeIin } from './iin';
+import { checkIin, isMinorIin, normalizeIin } from './iin';
 
 describe('normalizeIin', () => {
   it('removes spaces and dashes', () => {
@@ -35,5 +35,34 @@ describe('checkIin', () => {
     ['080101500700', 'both passes give 10'],
   ])('rejects %s (%s)', (iin) => {
     expect(checkIin(iin)).toBe('invalid');
+  });
+});
+
+describe('isMinorIin', () => {
+  const today = new Date('2026-12-07T10:00:00Z');
+
+  it('is true for a student born in 2010', () => {
+    expect(isMinorIin('100515550011', today)).toBe(true);
+    expect(isMinorIin('100515 550011', today)).toBe(true);
+  });
+
+  it('is false on the 18th birthday', () => {
+    expect(isMinorIin('081207550001', today)).toBe(false);
+  });
+
+  it('is true the day before the 18th birthday', () => {
+    expect(isMinorIin('081208550007', today)).toBe(true);
+  });
+
+  it('is false for an adult', () => {
+    expect(isMinorIin('080101500125', today)).toBe(false);
+  });
+
+  it.each([[''], ['10051555001'], ['100515550012']])('is false for an incomplete or invalid IIN "%s"', (iin) => {
+    expect(isMinorIin(iin, today)).toBe(false);
+  });
+
+  it('counts from the current date by default', () => {
+    expect(isMinorIin('080101500125')).toBe(false);
   });
 });

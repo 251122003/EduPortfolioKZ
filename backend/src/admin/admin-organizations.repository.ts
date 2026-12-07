@@ -40,13 +40,18 @@ export class AdminOrganizationsRepository {
   }
 
   /**
-   * Sets `verified` only while the row is still `pending`, in one statement.
+   * Sets `to` only while the row still has the status `from`, in one statement.
    * Returns false when another request changed the status first.
    */
-  async verifyIfPending(id: string, db: DbClient = this.prisma): Promise<boolean> {
+  async changeStatusIf(
+    id: string,
+    from: OrgStatus,
+    to: OrgStatus,
+    db: DbClient = this.prisma,
+  ): Promise<boolean> {
     const result = await db.organization.updateMany({
-      where: { id, status: 'pending' },
-      data: { status: 'verified' },
+      where: { id, status: from },
+      data: { status: to },
     });
     return result.count > 0;
   }

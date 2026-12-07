@@ -58,7 +58,7 @@ Login accounts for students, organization staff and admins.
 |---|---|---|---|---|
 | `id` | `UUID` | PK | DEFAULT uuidv7() | User identifier |
 | `role` | `user_role` |  | NOT NULL | student / organization / admin |
-| `login` | `VARCHAR(255)` | UK | NULL, UNIQUE | Email of organization staff and admins; NULL for students, who sign in by phone (lookup by `students.phone_hash`) |
+| `login` | `VARCHAR(255)` | UK | NULL, UNIQUE, CHECK (role = 'student' OR login IS NOT NULL) | Email of organization staff and admins; NULL for students, who sign in by phone (lookup by `students.phone_hash`) |
 | `password_hash` | `VARCHAR(255)` |  | NOT NULL | argon2 hash, never the password |
 | `locale` | `locale` |  | NOT NULL, DEFAULT 'ru' | Interface language: kk / ru |
 | `organization_id` | `UUID` | FK | NULL, ON DELETE RESTRICT, CHECK ((role = 'organization') = (organization_id IS NOT NULL)) | Organization of a staff account; NULL for students and admins |
@@ -105,11 +105,12 @@ A diploma or certificate of one student in one event. Never deleted.
 | Column | Type | Key | Constraints | Description |
 |---|---|---|---|---|
 | `id` | `UUID` | PK | DEFAULT uuidv7() | Award identifier |
+| `organization_id` | `UUID` | FK | NOT NULL, composite FK (organization_id, event_id) → events (organization_id, id), ON DELETE RESTRICT | Issuing organization; copied from the event and locked to it by the composite FK |
 | `event_id` | `UUID` | FK | NOT NULL, ON DELETE RESTRICT | Event the award belongs to |
 | `student_id` | `UUID` | FK | NOT NULL, ON DELETE RESTRICT | Award holder |
 | `place` | `SMALLINT` |  | NULL, CHECK (place > 0) | Place taken; NULL for participation certificates |
 | `type` | `award_type` |  | NOT NULL | diploma / certificate |
-| `document_number` | `VARCHAR(100)` |  | NOT NULL, UNIQUE (event_id, document_number) | Number printed on the document |
+| `document_number` | `VARCHAR(100)` |  | NOT NULL, UNIQUE (organization_id, document_number) | Number printed on the document; unique within one organization (UC-2 A2, FR-4) |
 | `status` | `award_status` |  | NOT NULL, DEFAULT 'active' | active / corrected / revoked |
 | `created_by` | `UUID` | FK | NOT NULL, ON DELETE RESTRICT | User who entered the award |
 | `created_at` | `TIMESTAMPTZ` |  | NOT NULL, DEFAULT now() | Creation time |
@@ -201,30 +202,34 @@ Suspicion flags produced by the AI review worker. Advisory only.
 
 ### `ai_jobs`
 
-Queue of background review jobs, one per award.
+Queue of background review jobs: one per create and one per edit of an award (FR-21), so an award can be reviewed again after a correction.
 
 | Column | Type | Key | Constraints | Description |
 |---|---|---|---|---|
 | `id` | `UUID` | PK | DEFAULT uuidv7() | Job identifier |
-| `award_id` | `UUID` | FK, UK | NOT NULL, UNIQUE, ON DELETE RESTRICT | Award to review |
+| `award_id` | `UUID` | FK | NOT NULL, ON DELETE RESTRICT | Award to review |
 | `status` | `ai_job_status` |  | NOT NULL, DEFAULT 'queued' | queued / running / done / failed |
-| `attempts` | `SMALLINT` |  | NOT NULL, DEFAULT 0 | Retry counter (max 3) |
+| `attempts` | `SMALLINT` |  | NOT NULL, DEFAULT 0, CHECK (attempts >= 0) | Retry counter (max 3) |
 | `last_error` | `TEXT` |  | NULL | Last error message |
+| `run_after` | `TIMESTAMPTZ` |  | NOT NULL, DEFAULT now() | Earliest time the worker may take the job; moved forward for retry with backoff (UC-5 A1) |
 | `created_at` | `TIMESTAMPTZ` |  | NOT NULL, DEFAULT now() | Queued time |
+| `finished_at` | `TIMESTAMPTZ` |  | NULL | When the job ended as `done` or `failed` |
 
 ### CHECK constraints added by hand
 
 Prisma cannot declare `CHECK` constraints. They are added to the first migration (`npx prisma migrate dev --create-only --name init`, then edit `migration.sql`, then apply):
 
 ```sql
-ALTER TABLE organizations   ADD CONSTRAINT organizations_bin_format   CHECK (bin ~ '^[0-9]{12}$');
-ALTER TABLE users           ADD CONSTRAINT users_org_matches_role     CHECK ((role = 'organization') = (organization_id IS NOT NULL));
-ALTER TABLE awards          ADD CONSTRAINT awards_place_positive      CHECK (place IS NULL OR place > 0);
-ALTER TABLE change_requests ADD CONSTRAINT cr_reason_not_blank        CHECK (length(btrim(reason)) > 0);
-ALTER TABLE change_requests ADD CONSTRAINT cr_reject_needs_comment    CHECK (status <> 'rejected' OR review_comment IS NOT NULL);
-ALTER TABLE share_links     ADD CONSTRAINT share_links_expiry_after   CHECK (expires_at > created_at);
-ALTER TABLE otp_codes       ADD CONSTRAINT otp_attempts_range         CHECK (attempts BETWEEN 0 AND 5);
-ALTER TABLE ai_flags        ADD CONSTRAINT ai_flags_score_range      CHECK (score BETWEEN 0 AND 1);
+ALTER TABLE organizations   ADD CONSTRAINT organizations_bin_format       CHECK (bin ~ '^[0-9]{12}$');
+ALTER TABLE users           ADD CONSTRAINT users_org_matches_role         CHECK ((role = 'organization') = (organization_id IS NOT NULL));
+ALTER TABLE users           ADD CONSTRAINT users_login_required_for_staff CHECK (role = 'student' OR login IS NOT NULL);
+ALTER TABLE awards          ADD CONSTRAINT awards_place_positive          CHECK (place IS NULL OR place > 0);
+ALTER TABLE change_requests ADD CONSTRAINT cr_reason_not_blank            CHECK (length(btrim(reason)) > 0);
+ALTER TABLE change_requests ADD CONSTRAINT cr_reject_needs_comment        CHECK (status <> 'rejected' OR review_comment IS NOT NULL);
+ALTER TABLE share_links     ADD CONSTRAINT share_links_expiry_after       CHECK (expires_at > created_at);
+ALTER TABLE otp_codes       ADD CONSTRAINT otp_attempts_range             CHECK (attempts BETWEEN 0 AND 5);
+ALTER TABLE ai_flags        ADD CONSTRAINT ai_flags_score_range           CHECK (score BETWEEN 0 AND 1);
+ALTER TABLE ai_jobs         ADD CONSTRAINT ai_jobs_attempts_nonnegative   CHECK (attempts >= 0);
 ```
 
 ## 4. Relationships, cardinality and referential integrity
@@ -243,7 +248,7 @@ ALTER TABLE ai_flags        ADD CONSTRAINT ai_flags_score_range      CHECK (scor
 | `students` | `share_links` | `student_id` | exactly one | zero or many | CASCADE | A student creates 0..N links |
 | `share_links` | `share_link_awards` | `share_link_id` | exactly one | zero or many | CASCADE | A link exposes 1..N awards (at least 1 enforced by the service) |
 | `awards` | `share_link_awards` | `award_id` | exactly one | zero or many | RESTRICT | An award can appear in 0..N links |
-| `awards` | `ai_jobs` | `award_id` | exactly one | zero or one | RESTRICT | An award has 0..1 review job |
+| `awards` | `ai_jobs` | `award_id` | exactly one | zero or many | RESTRICT | An award has 0..N review jobs: one per create and one per edit |
 | `awards` | `ai_flags` | `award_id` | exactly one | zero or many | RESTRICT | An award has 0..N AI flags |
 | `users` | `ai_flags` | `reviewed_by` | zero or one | zero or many | RESTRICT | An admin reviews 0..N flags |
 | `users` | `audit_log` | `actor_id` | zero or one | zero or many | SET NULL | A user causes 0..N log entries; system entries have no actor |
@@ -252,14 +257,16 @@ ALTER TABLE ai_flags        ADD CONSTRAINT ai_flags_score_range      CHECK (scor
 
 **Business rules enforced by the schema:**
 
-- An award is never deleted (FR-19, hard rule 4). Every foreign key that points at `awards` is `RESTRICT`, so a stray `DELETE` fails at the database level, not only in the service layer.
-- One document number per event: `UNIQUE (event_id, document_number)`.
+- An award is never deleted (FR-19, hard rule 4). The triggers `awards_no_delete` and `awards_no_truncate` reject `DELETE` and `TRUNCATE` on `awards`, and every foreign key that points at `awards` is `RESTRICT`, so a stray `DELETE` fails at the database level, not only in the service layer.
+- The audit log is append-only (FR-18). The triggers `audit_log_append_only` and `audit_log_no_truncate` reject `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log`.
+- One document number per organization, across all its events: `UNIQUE (organization_id, document_number)` (UC-2 A2, FR-4). `awards.organization_id` is locked to the event's organization by the composite foreign key `(organization_id, event_id)`.
 - One student record per IIN: `UNIQUE (iin_hash)`. One student record per account: `UNIQUE (user_id)`.
-- One AI review job per award: `UNIQUE (award_id)` on `ai_jobs`.
 - A link token is unique and only its hash is stored: `UNIQUE (token_hash)`.
 - A rejected change request must carry a comment (`cr_reject_needs_comment`).
 
-**Business rules enforced by the service layer** (a single-row `CHECK` cannot express them): a share link must contain at least one award; the same document number must not be reused by one organization in different events (409, UC-2 A2); the student record is set back to `unclaimed` in the same transaction when its user is deleted.
+These rules are tested by direct SQL in `backend/test/db-constraints.e2e-spec.ts` (triggers except TRUNCATE, BIN CHECK, document-number UNIQUE).
+
+**Business rules enforced by the service layer** (a single-row `CHECK` cannot express them): a share link must contain at least one award; award status transitions (for example, a revoked award cannot be edited); the student record is set back to `unclaimed` in the same transaction when its user is deleted.
 
 ## 5. Architectural justification
 
@@ -277,7 +284,7 @@ The structure supports these paths directly. The verification page needs organiz
 
 Identity lookups never touch plain personal data. `students` keeps each of IIN and phone twice by design: `*_hash` (HMAC, for equality lookup and the unique constraint) and `*_encrypted` (to recover the value when needed). Matching on registration (UC-1) compares hashes only.
 
-Admin work is served by composite indexes on `(status, created_at)`: the queue of open AI flags, pending change requests and queued AI jobs are all "oldest rows with status X" queries.
+Admin work is served by composite indexes on `(status, created_at)`: the queue of open AI flags and pending change requests are "oldest rows with status X" queries. The worker uses `(status, run_after)` on `ai_jobs` to find queued jobs that are due.
 
 ### 5.2 Third Normal Form validation
 
@@ -320,20 +327,20 @@ PostgreSQL creates indexes automatically for primary keys and `UNIQUE` constrain
 | `users` | `UNIQUE (login)`, `(organization_id)` | Login lookup; list staff of an organization |
 | `students` | `UNIQUE (iin_hash)`, `UNIQUE (user_id)`, `(phone_hash)` | Award entry and registration matching by IIN; account to student; matching by phone |
 | `events` | `(organization_id)` | "My events" of an organization |
-| `awards` | `UNIQUE (event_id, document_number)`, `(student_id)`, `(document_number)`, `(created_by)` | Duplicate document check and list awards of an event (its leading column serves the `event_id` FK); student profile; cross-organization duplicate check by the AI worker; FK |
+| `awards` | `UNIQUE (organization_id, document_number)`, `(event_id)`, `(student_id)`, `(document_number)`, `(created_by)` | Duplicate document check within an organization; list awards of an event (FK); student profile; cross-organization duplicate check by the AI worker; FK |
 | `change_requests` | `(award_id)`, `(requested_by)`, `(reviewed_by)`, `(status, created_at)` | FKs; admin queue of pending requests, oldest first |
 | `share_links` | `UNIQUE (token_hash)`, `(student_id)` | Public verification lookup; "my links" |
 | `share_link_awards` | `PRIMARY KEY (share_link_id, award_id)`, `(award_id)` | Awards of a link; which links contain an award |
 | `otp_codes` | `(phone_hash, created_at)` | Rate limit "3 codes per hour per phone" and latest code lookup |
 | `audit_log` | `(entity, entity_id, created_at)`, `(actor_id)` | History of one record in time order; actions of one user |
 | `ai_flags` | `(award_id)`, `(status, created_at)`, `(reviewed_by)` | Flags of an award; admin queue of open flags |
-| `ai_jobs` | `UNIQUE (award_id)`, `(status, created_at)` | One job per award; the worker picks the oldest `queued` job |
+| `ai_jobs` | `(award_id)`, `(status, run_after)` | Jobs of an award (FK); the worker picks `queued` jobs whose `run_after` has passed |
 
 Deliberately **not** indexed: a lone `status` column such as `awards.status` or `students.status`. It has two or three values, so the planner would not use the index, and each extra index slows the bursts of award entry. `created_at` is indexed only as the second column of composite indexes, where it supports "oldest first" ordering.
 
 ### 5.5 SQL versus NoSQL
 
-A relational database fits this application because its core rules are relational: an award must reference an existing event and student, a document number is unique inside an event, an organization must be verified before it writes, and a change can be applied only after an admin decision. PostgreSQL enforces these with foreign keys, unique constraints and transactions. Creating an award also writes `audit_log` and `ai_jobs` rows, and these writes must succeed or fail together, which is a native multi-row transaction in SQL.
+A relational database fits this application because its core rules are relational: an award must reference an existing event and student, a document number is unique inside an organization, an organization must be verified before it writes, and a change can be applied only after an admin decision. PostgreSQL enforces these with foreign keys, unique constraints and transactions. Creating an award also writes `audit_log` and `ai_jobs` rows, and these writes must succeed or fail together, which is a native multi-row transaction in SQL.
 
 A document database would be easier for rarely-changing nested data, but here it would move joins (award, event, organization for the verification page), uniqueness and transaction logic into application code, where bugs become forged or inconsistent records. The data is small and structured, so there is no scale argument for NoSQL either. Where document-style flexibility is useful (audit snapshots, AI reasons, change payloads), PostgreSQL `JSONB` gives it without leaving the database. Scalability is handled by a stateless API, the indexes above, and a worker process that scales separately (NFR-9).
 
@@ -349,6 +356,5 @@ A document database would be easier for rarely-changing nested data, but here it
 | Added `created_at` to most tables and `reviewed_at` to `change_requests` | Time of creation and decision for audit and ordering |
 | `ai_flags.model` is nullable | When the LLM output is invalid only rule checks are saved (UC-5 A2) |
 | `awards.place` is nullable | Participation certificates have no place |
-| `ai_jobs.award_id` is unique | One review job per award; retries use `attempts` |
 
 `specifications.md` section 7 should be updated to match this document.

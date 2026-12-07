@@ -11,7 +11,7 @@ Status on 2026-12-07, based on the code in this repository rather than on the pl
 | Sessions use a JWT (HS256, 8 h) in an `httpOnly`, `SameSite=Strict` cookie, which is `Secure` in production. The token is never visible to JavaScript. | `backend/src/auth/session/` |
 | Rate limits per IP and endpoint (NFR-7): 60/min by default, 10/min for login, verify-otp, organization registration and `GET /v/:token`, and 5/min for register and resend-otp. Above the limit the API returns 429 with `Retry-After`. | `backend/src/common/rate-limit/rate-limit.ts`, `backend/src/app.module.ts` |
 | Share links use a 256-bit random token (`randomBytes(32)`, base64url). Only its SHA-256 hash is stored. Links can expire or be revoked, and a revoked link returns 410. | `backend/src/share-links/share-token.ts` |
-| Database triggers make `audit_log` append-only (no UPDATE, DELETE or TRUNCATE) and block DELETE or TRUNCATE on `awards`. CHECK and UNIQUE constraints enforce other rules. | `backend/prisma/migrations/20261109155942_init/migration.sql` |
+| Database triggers make `audit_log` append-only (no UPDATE, DELETE or TRUNCATE) and block DELETE or TRUNCATE on `awards`. CHECK and UNIQUE constraints enforce other rules. Tested by direct SQL (except TRUNCATE). | `backend/prisma/migrations/20261109155942_init/migration.sql`, `backend/test/db-constraints.e2e-spec.ts` |
 | Every create, edit and status change writes an `audit_log` row in the same transaction. | the services under `backend/src/` |
 | Consent to personal data processing is required and stored with a timestamp. A student under 18 also declares guardian consent (guardian name and relation, timestamp). A minor without it cannot create share links. | `backend/src/auth/registration.service.ts`, `backend/src/share-links/share-links.service.ts` |
 | IIN and phone never appear in responses or logs. The verifier page shows neither. The error filter logs only the error class and path, and the mock SMS log shows the code but not the phone. | `backend/src/common/errors/all-exceptions.filter.ts`, `backend/src/auth/sms/dev-sms-sender.ts` |
@@ -24,6 +24,7 @@ Status on 2026-12-07, based on the code in this repository rather than on the pl
 - **The free Render database expires around 24 December 2026.** There are no backups and no tested restore (NFR-8 not met), and uptime is not monitored.
 - **Rate-limit counters live in the memory of one server instance.** They reset on restart, and running several instances would need a shared store such as Redis.
 - **Locally, tests write to the development database.** Backend e2e tests and the Playwright test use `DATABASE_URL` from `backend/.env` (CI runs the backend e2e tests against a fresh database). Their cleanup cannot remove awards or audit rows (the triggers block it), so test data accumulates. There is no separate test database.
+- **The TRUNCATE triggers on `audit_log` and `awards` are not tested.** TRUNCATE takes an ACCESS EXCLUSIVE lock on the table, and the e2e files run in parallel in CI, so such a test could make other tests time out. On `awards`, PostgreSQL also checks the foreign keys that point at the table before the trigger runs, so a plain TRUNCATE fails without reaching it. The UPDATE and DELETE triggers are tested.
 - **No load test has been run** (NFR-1: p95 under 1.5 s with 50 users is not measured).
 - **Data is hosted on Render, outside Kazakhstan**, so the data-residency part of NFR-6 is not met.
 - **No security headers.** There is no helmet, CSP or HSTS, and HTTPS is provided by Render rather than enforced by the app.
@@ -43,6 +44,8 @@ Status on 2026-12-07, based on the code in this repository rather than on the pl
 - **AI review is not implemented** (UC-5, FR-22–FR-24). New and edited awards add a row to `ai_jobs` (FR-21), but no worker processes it. There are no flags, retries or admin screen.
 - **No warning for a future event date** (UC-2 A5). The award is saved without a warning or a flag.
 - **Issuing awards at the same time can return 500.** If two awards go to the same new IIN at once, or an award is issued while that student completes `verify-otp`, both requests try to create the same unclaimed student. The second one fails on the unique `iin_hash` and returns 500 instead of retrying.
+- **Award status transitions are checked only by the service.** The `award_status` enum limits the values to `active`, `corrected` and `revoked`, but the database itself would accept any transition, for example `revoked` back to `active`.
+- **A user with audit entries cannot be deleted.** `audit_log.actor_id` is `ON DELETE SET NULL`, which is an UPDATE of the audit rows, and the append-only trigger rejects it. There is no account deletion in the app yet, so this matters only for manual database work.
 - **Events cannot be edited or deleted** (only `POST` and `GET /api/events`). An award edit changes only the place, document number and event title. A new title moves the award to a new event and leaves the old event in place.
 - **Admin screens:** the organization list has no pagination, and the action buttons have no confirmation dialog.
 - **Only one staff account per organization.**
@@ -79,8 +82,8 @@ Status: **Done**, **Partial** or **Not done**. Backend unit tests (`*.spec.ts`) 
 | FR-15 | Revoked or expired link returns 410 | Done | `share-links.e2e-spec.ts` |
 | FR-16 | QR code for a link | Done | `ShareLinksContainer.test.tsx` |
 | FR-17 | Verifier sees no IIN or phone | Done | `share-links.e2e-spec.ts`, `VerifyPage.test.tsx` |
-| FR-18 | Audit log on every change; append-only | Partial: works, but the DB trigger has no test | audit rows checked in `organization-award-edit.e2e-spec.ts`, `admin-organizations.e2e-spec.ts`, `auth-registration.e2e-spec.ts`, `share-links.e2e-spec.ts` |
-| FR-19 | Awards are never deleted | Partial: DB trigger works but has no test | none |
+| FR-18 | Audit log on every change; append-only | Done (TRUNCATE trigger not tested) | `db-constraints.e2e-spec.ts` (UPDATE and DELETE rejected); audit rows checked in `organization-award-edit.e2e-spec.ts`, `admin-organizations.e2e-spec.ts`, `auth-registration.e2e-spec.ts`, `share-links.e2e-spec.ts` |
+| FR-19 | Awards are never deleted | Done (TRUNCATE trigger not tested; status transitions checked by the service only) | `db-constraints.e2e-spec.ts` (DELETE rejected), `organization-award-edit.e2e-spec.ts` |
 | FR-20 | Whole UI in `kk` and `ru` with a switch | Done | `kk.test.ts`, `src/i18n/index.test.ts`, `LanguageSwitcher.test.tsx` |
 | FR-21 | Queue an AI job on create or edit | Partial: the job is queued, but nothing processes it | `organization-awards.repository.spec.ts`, `organization-awards.e2e-spec.ts`, `organization-award-edit.e2e-spec.ts` |
 | FR-22 | No IIN, phone or name sent to the model | Not done (no worker) | none |
@@ -103,4 +106,4 @@ Status: **Done**, **Partial** or **Not done**. Backend unit tests (`*.spec.ts`) 
 | NFR-9 | Stateless API, indexed hashes, separate worker | Partial: rate-limit counters in memory, no worker | none |
 | NFR-10 | All text through i18n | Done | `kk.test.ts` (typecheck of `kk` against `ru`) |
 | NFR-11 | ESM, Node 24, React 19, NestJS, Prisma 7 | Done | `package.json` files, `Dockerfile` |
-| NFR-12 | Rules enforced in the database (triggers, CHECK, UNIQUE) | Partial: in place, no database tests | init migration; UNIQUE checked by `organization-awards.e2e-spec.ts` (409) |
+| NFR-12 | Rules enforced in the database (triggers, CHECK, UNIQUE) | Done | `db-constraints.e2e-spec.ts` (triggers, CHECK on BIN, UNIQUE document number per organization), `organization-awards.e2e-spec.ts` (409) |

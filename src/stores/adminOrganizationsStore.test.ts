@@ -6,11 +6,12 @@ import { useAdminOrganizationsStore } from './adminOrganizationsStore';
 
 vi.mock('../api/admin', () => ({
   getAdminOrganizations: vi.fn(),
-  verifyOrganization: vi.fn(),
+  updateOrganizationStatus: vi.fn(),
 }));
 
 const pending = makeAdminOrg({ id: 'o1', name: 'Pending School' });
 const verified = makeAdminOrg({ id: 'o2', name: 'Verified School', status: 'verified' });
+const suspended = makeAdminOrg({ id: 'o4', name: 'Suspended School', status: 'suspended' });
 
 describe('adminOrganizationsStore', () => {
   beforeEach(() => {
@@ -19,7 +20,7 @@ describe('adminOrganizationsStore', () => {
       organizations: null,
       loading: false,
       error: null,
-      verifyingId: null,
+      running: null,
       notice: null,
     });
   });
@@ -56,55 +57,62 @@ describe('adminOrganizationsStore', () => {
     expect(adminApi.getAdminOrganizations).toHaveBeenCalledTimes(1);
   });
 
-  it('verify replaces the organization with the answer and sets the notice', async () => {
-    useAdminOrganizationsStore.setState({ organizations: [pending, verified] });
-    const answer = { ...pending, status: 'verified' as const };
-    vi.mocked(adminApi.verifyOrganization).mockResolvedValue(answer);
+  it.each([
+    ['verify', pending, 'verified'],
+    ['reject', pending, 'rejected'],
+    ['suspend', verified, 'suspended'],
+    ['reinstate', suspended, 'verified'],
+  ] as const)('changeStatus %s sends the status, replaces the organization and sets the notice', async (action, before, status) => {
+    useAdminOrganizationsStore.setState({ organizations: [pending, verified, suspended] });
+    const answer = { ...before, status };
+    vi.mocked(adminApi.updateOrganizationStatus).mockResolvedValue(answer);
 
-    await useAdminOrganizationsStore.getState().verify('o1');
+    await useAdminOrganizationsStore.getState().changeStatus(before.id, action);
 
-    expect(adminApi.verifyOrganization).toHaveBeenCalledWith('o1');
-    expect(useAdminOrganizationsStore.getState()).toMatchObject({
-      organizations: [answer, verified],
-      notice: { kind: 'verified', name: 'Pending School' },
-      verifyingId: null,
-    });
+    expect(adminApi.updateOrganizationStatus).toHaveBeenCalledWith(before.id, status);
+    const { organizations, notice, running } = useAdminOrganizationsStore.getState();
+    expect(organizations).toHaveLength(3);
+    expect(organizations?.find((item) => item.id === before.id)).toEqual(answer);
+    expect(notice).toEqual({ kind: 'done', action, name: before.name });
+    expect(running).toBeNull();
     expect(adminApi.getAdminOrganizations).not.toHaveBeenCalled();
   });
 
-  it('verify ignores a second call while one runs', () => {
-    vi.mocked(adminApi.verifyOrganization).mockReturnValue(new Promise(() => undefined));
-    void useAdminOrganizationsStore.getState().verify('o1');
-    void useAdminOrganizationsStore.getState().verify('o1');
+  it('changeStatus ignores a second call while one runs', () => {
+    vi.mocked(adminApi.updateOrganizationStatus).mockReturnValue(new Promise(() => undefined));
+    void useAdminOrganizationsStore.getState().changeStatus('o1', 'reject');
+    void useAdminOrganizationsStore.getState().changeStatus('o2', 'suspend');
 
-    expect(adminApi.verifyOrganization).toHaveBeenCalledTimes(1);
-    expect(useAdminOrganizationsStore.getState().verifyingId).toBe('o1');
+    expect(adminApi.updateOrganizationStatus).toHaveBeenCalledTimes(1);
+    expect(useAdminOrganizationsStore.getState().running).toEqual({ id: 'o1', action: 'reject' });
   });
 
   it.each([
     [409, 'ORGANIZATION_STATUS_CONFLICT'],
     [404, 'NOT_FOUND'],
-  ])('verify with %i keeps the notice and reloads the list', async (status, code) => {
+  ])('changeStatus with %i keeps the notice and reloads the list', async (status, code) => {
     useAdminOrganizationsStore.setState({ organizations: [pending] });
-    vi.mocked(adminApi.verifyOrganization).mockRejectedValue(new ApiError(status, code, 'text'));
+    vi.mocked(adminApi.updateOrganizationStatus).mockRejectedValue(new ApiError(status, code, 'text'));
     vi.mocked(adminApi.getAdminOrganizations).mockResolvedValue({ organizations: [verified] });
 
-    await useAdminOrganizationsStore.getState().verify('o1');
+    await useAdminOrganizationsStore.getState().changeStatus('o1', 'verify');
 
     await vi.waitFor(() => expect(useAdminOrganizationsStore.getState().organizations).toEqual([verified]));
-    expect(useAdminOrganizationsStore.getState()).toMatchObject({ notice: { kind: 'error', code }, verifyingId: null });
+    expect(useAdminOrganizationsStore.getState()).toMatchObject({ notice: { kind: 'error', code }, running: null });
   });
 
-  it('verify with a network error keeps the list and does not reload', async () => {
+  it('changeStatus with a network error keeps the list and does not reload', async () => {
     useAdminOrganizationsStore.setState({ organizations: [pending] });
-    vi.mocked(adminApi.verifyOrganization).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Network error'));
+    vi.mocked(adminApi.updateOrganizationStatus).mockRejectedValue(
+      new ApiError(0, 'NETWORK_ERROR', 'Network error'),
+    );
 
-    await useAdminOrganizationsStore.getState().verify('o1');
+    await useAdminOrganizationsStore.getState().changeStatus('o1', 'reject');
 
     expect(useAdminOrganizationsStore.getState()).toMatchObject({
       organizations: [pending],
       notice: { kind: 'error', code: 'NETWORK_ERROR' },
-      verifyingId: null,
+      running: null,
     });
     expect(adminApi.getAdminOrganizations).not.toHaveBeenCalled();
   });

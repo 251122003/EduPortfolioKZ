@@ -210,6 +210,12 @@ export const ru = {
     issuedAt: 'Дата выдачи',
     notVerified:
       'Организация ещё не подтверждена администратором. Выдавать награды и просматривать их можно после подтверждения. Если проверка затянулась, свяжитесь с администратором платформы.',
+    notVerifiedStatus: {
+      pending: 'Заявка ещё на рассмотрении у администратора. Выдавать награды можно после подтверждения.',
+      rejected: 'Заявка отклонена администратором. Выдавать награды нельзя.',
+      suspended:
+        'Работа организации приостановлена администратором. Выдавать и просматривать награды нельзя, пока администратор не вернёт организацию.',
+    },
     forbidden: 'Эта страница доступна только организациям',
     eventsTitle: 'События',
     eventsListLabel: 'Список событий',
@@ -247,6 +253,8 @@ export const ru = {
     summaryLabel: 'Сводка по организациям',
     pendingCount: 'Ожидают проверки',
     verifiedCount: 'Подтверждены',
+    rejectedCount: 'Отклонены',
+    suspendedCount: 'Приостановлены',
     listLabel: 'Список организаций',
     empty: 'Организаций пока нет',
     addedAt: (date: string): string => `Добавлена ${date}`,
@@ -257,9 +265,19 @@ export const ru = {
       rejected: 'Отклонена',
       suspended: 'Приостановлена',
     },
-    verify: 'Подтвердить',
-    verifying: 'Подтверждаем…',
-    verified: (name: string): string => `Организация «${name}» подтверждена`,
+    actions: {
+      verify: 'Подтвердить',
+      reject: 'Отклонить',
+      suspend: 'Приостановить',
+      reinstate: 'Вернуть',
+    },
+    running: 'Выполняется…',
+    done: {
+      verify: (name: string): string => `Организация «${name}» подтверждена`,
+      reject: (name: string): string => `Заявка организации «${name}» отклонена`,
+      suspend: (name: string): string => `Работа организации «${name}» приостановлена`,
+      reinstate: (name: string): string => `Организация «${name}» снова подтверждена и может выдавать награды`,
+    },
     notFound: 'Организация не найдена. Список обновлён',
   },
   // Keys match the `code` sent by the server exactly (auth.errors.ts, ZodValidationPipe,
@@ -282,7 +300,7 @@ export const ru = {
     AWARD_EXISTS: 'Награда с таким номером документа уже есть у вашей организации',
     PARTICIPANT_DATA_MISMATCH:
       'Участник с таким ИИН уже есть, но ФИО или телефон не совпадают. Проверьте данные',
-    ORGANIZATION_STATUS_CONFLICT: 'Организация уже подтверждена или её статус изменился. Список обновлён',
+    ORGANIZATION_STATUS_CONFLICT: 'Статус организации уже изменился. Список обновлён',
     ORGANIZATION_BIN_EXISTS: 'Организация с таким БИН уже зарегистрирована',
     LOGIN_EXISTS: 'Этот email уже используется. Войдите или укажите другой email',
   },

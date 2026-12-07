@@ -115,13 +115,19 @@ describe('OrganizationPage', () => {
     expect(organizationApi.getOrganizationAwards).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['pending', 'rejected', 'suspended'] as const)(
-    'an organization with status %s sees the not-verified message and no request is sent',
-    (status) => {
+  it.each([
+    ['pending', 'Заявка ещё на рассмотрении у администратора'],
+    ['rejected', 'Заявка отклонена администратором'],
+    ['suspended', 'Работа организации приостановлена администратором'],
+  ] as const)(
+    'an organization with status %s sees its own status text and no request is sent',
+    (status, text) => {
       useSessionStore.setState({ user: makeOrgUser(status) });
       renderOrg();
 
-      expect(screen.getByRole('status')).toHaveTextContent(notVerifiedText);
+      const message = screen.getByRole('status');
+      expect(message).toHaveTextContent(text);
+      expect(message).not.toHaveTextContent(notVerifiedText);
       expect(organizationApi.getOrganizationAwards).not.toHaveBeenCalled();
       expect(organizationApi.getEvents).not.toHaveBeenCalled();
       expect(screen.queryByRole('form')).not.toBeInTheDocument();

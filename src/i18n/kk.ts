@@ -209,6 +209,12 @@ export const kk: Messages = {
     issuedAt: 'Берілген күні',
     notVerified:
       'Ұйымды әкімші әлі растаған жоқ. Марапаттарды беру және қарау растаудан кейін мүмкін болады. Тексеру ұзаққа созылса, платформа әкімшісіне хабарласыңыз.',
+    notVerifiedStatus: {
+      pending: 'Өтінім әлі әкімшінің қарауында. Марапаттарды растаудан кейін беруге болады.',
+      rejected: 'Өтінімді әкімші қабылдамады. Марапат беру мүмкін емес.',
+      suspended:
+        'Ұйымның жұмысын әкімші тоқтата тұрды. Әкімші ұйымды қайтармайынша марапаттарды беру және қарау мүмкін емес.',
+    },
     forbidden: 'Бұл бет тек ұйымдарға қолжетімді',
     eventsTitle: 'Іс-шаралар',
     eventsListLabel: 'Іс-шаралар тізімі',
@@ -246,6 +252,8 @@ export const kk: Messages = {
     summaryLabel: 'Ұйымдар бойынша жиынтық',
     pendingCount: 'Тексеруді күтуде',
     verifiedCount: 'Расталған',
+    rejectedCount: 'Қабылданбаған',
+    suspendedCount: 'Тоқтатылған',
     listLabel: 'Ұйымдар тізімі',
     empty: 'Әзірге ұйым жоқ',
     addedAt: (date: string): string => `Қосылған күні: ${date}`,
@@ -256,9 +264,19 @@ export const kk: Messages = {
       rejected: 'Қабылданбаған',
       suspended: 'Тоқтатылған',
     },
-    verify: 'Растау',
-    verifying: 'Расталуда…',
-    verified: (name: string): string => `«${name}» ұйымы расталды`,
+    actions: {
+      verify: 'Растау',
+      reject: 'Қабылдамау',
+      suspend: 'Тоқтата тұру',
+      reinstate: 'Қайтару',
+    },
+    running: 'Орындалуда…',
+    done: {
+      verify: (name: string): string => `«${name}» ұйымы расталды`,
+      reject: (name: string): string => `«${name}» ұйымының өтінімі қабылданбады`,
+      suspend: (name: string): string => `«${name}» ұйымының жұмысы тоқтатылды`,
+      reinstate: (name: string): string => `«${name}» ұйымы қайта расталды және марапат бере алады`,
+    },
     notFound: 'Ұйым табылмады. Тізім жаңартылды',
   },
   errors: {
@@ -279,7 +297,7 @@ export const kk: Messages = {
     AWARD_EXISTS: 'Ұйымыңызда осындай құжат нөмірі бар марапат бұрыннан бар',
     PARTICIPANT_DATA_MISMATCH:
       'Мұндай ЖСН-і бар қатысушы бұрыннан бар, бірақ аты-жөні немесе телефоны сәйкес келмейді. Деректерді тексеріңіз',
-    ORGANIZATION_STATUS_CONFLICT: 'Ұйым бұрыннан расталған немесе оның мәртебесі өзгерген. Тізім жаңартылды',
+    ORGANIZATION_STATUS_CONFLICT: 'Ұйымның мәртебесі өзгеріп қойған. Тізім жаңартылды',
     ORGANIZATION_BIN_EXISTS: 'Мұндай БСН-і бар ұйым бұрыннан тіркелген',
     LOGIN_EXISTS: 'Бұл email бұрыннан қолданылады. Кіріңіз немесе басқа email көрсетіңіз',
   },

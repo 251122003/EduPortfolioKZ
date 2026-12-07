@@ -23,6 +23,7 @@ export type {
   OrganizationAwardsResponse,
   OrganizationEvent,
   OrganizationEventsResponse,
+  UpdateAwardRequest,
 } from '../../backend/src/organization-awards/organization-awards.types';
 export type {
   AdminOrganization,

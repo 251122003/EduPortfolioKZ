@@ -6,6 +6,7 @@ import { useEventsStore } from '../../stores/eventsStore';
 import { useOrganizationStore } from '../../stores/organizationStore';
 import type { AwardTypeName, OrganizationEvent } from '../../types/api';
 import { checkIin, type IinCheck, normalizeIin } from '../../validation/iin';
+import { parsePlace } from '../../validation/place';
 import { formatDate } from '../format';
 import { FormAlert, FormField, SelectField, SubmitButton } from '../components/FormField';
 
@@ -58,24 +59,12 @@ function fixedErrorText(): Partial<Record<string, string>> {
   };
 }
 
-// The SMALLINT column of the server: 1 to 32767.
-const MAX_PLACE = 32767;
-
 const fieldId = (field: AwardField): string => `award-${field}`;
 
 /** Field of the form for a path in a 422 message; the URL param `id` is the event. */
 function formFieldOf(name: string): AwardField | null {
   if (name === 'id') return 'eventId';
   return fieldOrder.find((field) => field === name) ?? null;
-}
-
-/** null when the place is empty, a number when valid, undefined when invalid. */
-function parsePlace(text: string): number | null | undefined {
-  const trimmed = text.trim();
-  if (trimmed === '') return null;
-  if (!/^\d+$/.test(trimmed)) return undefined;
-  const place = Number(trimmed);
-  return place >= 1 && place <= MAX_PLACE ? place : undefined;
 }
 
 function validate(values: AwardValues): FieldErrors {

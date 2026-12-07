@@ -7,6 +7,7 @@ import { useOrganizationStore } from './organizationStore';
 vi.mock('../api/organization', () => ({
   getOrganizationAwards: vi.fn(),
   createAward: vi.fn(),
+  updateAward: vi.fn(),
 }));
 
 const awardBody = {
@@ -76,5 +77,35 @@ describe('organizationStore', () => {
 
     await expect(useOrganizationStore.getState().issueAward('e1', awardBody)).rejects.toBe(error);
     expect(organizationApi.getOrganizationAwards).not.toHaveBeenCalled();
+  });
+
+  it('updateAward sends the changes and puts the award from the response into the list', async () => {
+    const other = makeOrgAward({ id: 'a2' });
+    useOrganizationStore.setState({ awards: [makeOrgAward({ id: 'a1' }), other] });
+    const updated = makeOrgAward({ id: 'a1', status: 'corrected', place: null });
+    vi.mocked(organizationApi.updateAward).mockResolvedValue(updated);
+
+    await expect(useOrganizationStore.getState().updateAward('a1', { place: null })).resolves.toBe(updated);
+
+    expect(organizationApi.updateAward).toHaveBeenCalledWith('a1', { place: null });
+    expect(useOrganizationStore.getState().awards).toEqual([updated, other]);
+    expect(organizationApi.getOrganizationAwards).not.toHaveBeenCalled();
+  });
+
+  it('updateAward keeps a list that is not loaded', async () => {
+    vi.mocked(organizationApi.updateAward).mockResolvedValue(makeOrgAward());
+    await useOrganizationStore.getState().updateAward('oa1', { place: 2 });
+
+    expect(useOrganizationStore.getState().awards).toBeNull();
+  });
+
+  it('updateAward passes the API error on and keeps the list', async () => {
+    const awards = [makeOrgAward()];
+    useOrganizationStore.setState({ awards });
+    const error = new ApiError(409, 'AWARD_REVOKED', 'revoked');
+    vi.mocked(organizationApi.updateAward).mockRejectedValue(error);
+
+    await expect(useOrganizationStore.getState().updateAward('oa1', { place: 2 })).rejects.toBe(error);
+    expect(useOrganizationStore.getState().awards).toBe(awards);
   });
 });

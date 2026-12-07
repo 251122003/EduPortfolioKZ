@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeOrgAward, makeOrgEvent } from '../test/organization';
-import { createAward, createEvent, getEvents, getOrganizationAwards } from './organization';
+import { createAward, createEvent, getEvents, getOrganizationAwards, updateAward } from './organization';
 
 describe('organization API', () => {
   afterEach(() => {
@@ -53,6 +53,19 @@ describe('organization API', () => {
     expect(fetchFn).toHaveBeenCalledWith(
       '/api/events/a%2Fb/awards',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
+    );
+  });
+
+  it('updateAward patches /api/awards/:id with the id encoded', async () => {
+    const award = makeOrgAward({ status: 'corrected' });
+    const fetchFn = vi.fn().mockResolvedValue(Response.json(award));
+    vi.stubGlobal('fetch', fetchFn);
+    const body = { place: null, eventTitle: 'Олимпиада 2' };
+
+    await expect(updateAward('a/b', body)).resolves.toEqual(award);
+    expect(fetchFn).toHaveBeenCalledWith(
+      '/api/awards/a%2Fb',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify(body) }),
     );
   });
 });

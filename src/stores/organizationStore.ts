@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { ApiError } from '../api/http';
 import * as organizationApi from '../api/organization';
-import type { CreateAwardRequest, OrganizationAward } from '../types/api';
+import type { CreateAwardRequest, OrganizationAward, UpdateAwardRequest } from '../types/api';
 
 interface OrganizationState {
   /** null until the first successful load. */
@@ -15,6 +15,11 @@ interface OrganizationState {
    * Rejects with the ApiError of a failed request; the body (IIN, phone) is not kept.
    */
   issueAward: (eventId: string, body: CreateAwardRequest) => Promise<OrganizationAward>;
+  /**
+   * Edits an own award (UC-4 A1) and puts the award from the response into the list.
+   * Rejects with the ApiError of a failed request; the list is not changed then.
+   */
+  updateAward: (id: string, body: UpdateAwardRequest) => Promise<OrganizationAward>;
 }
 
 export const useOrganizationStore = create<OrganizationState>((set, get) => ({
@@ -40,5 +45,13 @@ export const useOrganizationStore = create<OrganizationState>((set, get) => ({
     // The award is saved; a failed reload shows its own error in the list.
     void get().loadAwards();
     return award;
+  },
+
+  updateAward: async (id, body) => {
+    const updated = await organizationApi.updateAward(id, body);
+    set((state) => ({
+      awards: state.awards?.map((award) => (award.id === updated.id ? updated : award)) ?? null,
+    }));
+    return updated;
   },
 }));

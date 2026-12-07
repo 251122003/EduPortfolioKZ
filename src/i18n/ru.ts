@@ -260,6 +260,17 @@ export const ru = {
     phoneInvalid: 'Проверьте номер телефона',
     fieldInvalid: 'Проверьте значение поля',
     eventNotFound: 'Событие не найдено. Обновите страницу и выберите событие снова',
+    edit: 'Исправить',
+    editTitle: 'Исправить награду',
+    editEventTitle: 'Название события',
+    editSave: 'Сохранить',
+    editSaving: 'Сохраняется…',
+    editCancel: 'Отмена',
+    edited: 'Награда исправлена',
+    editNoChanges: 'Изменений нет',
+    tooLong: (max: number): string => `Не больше ${max} символов`,
+    awardRevoked: 'Награда отозвана, её нельзя исправить. Список обновлён',
+    awardNotFound: 'Награда не найдена. Список обновлён',
   },
   admin: {
     subtitle: 'Подтвердите организацию, чтобы она могла выдавать награды.',
@@ -316,6 +327,8 @@ export const ru = {
     ORGANIZATION_STATUS_CONFLICT: 'Статус организации уже изменился. Список обновлён',
     ORGANIZATION_BIN_EXISTS: 'Организация с таким БИН уже зарегистрирована',
     LOGIN_EXISTS: 'Этот email уже используется. Войдите или укажите другой email',
+    AWARD_REVOKED: 'Награда отозвана, её нельзя исправить',
+    NOT_FOUND: 'Запись не найдена',
   },
 } as const;
 

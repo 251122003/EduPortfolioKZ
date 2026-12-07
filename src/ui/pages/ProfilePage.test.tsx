@@ -119,6 +119,14 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Пока наград нет')).toBeInTheDocument();
   });
 
+  it('shows no guardian notice when the server stored the consent (false)', async () => {
+    vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [] });
+    renderProfile({ guardianConsentRequired: false });
+
+    expect(await screen.findByText('Пока наград нет')).toBeInTheDocument();
+    expect(screen.queryByText(/согласие родителя/)).not.toBeInTheDocument();
+  });
+
   it('shows no guardian notice without router state', async () => {
     vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [] });
     renderProfile();

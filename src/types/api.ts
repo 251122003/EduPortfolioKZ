@@ -2,6 +2,7 @@
 // `export type` keeps server code out of the browser bundle.
 export type {
   ApiErrorBody,
+  GuardianRelation,
   LoginRequest,
   MeResponse,
   OtpSentResponse,

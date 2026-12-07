@@ -49,6 +49,15 @@ enum StudentStatus {
   @@map("student_status")
 }
 
+// Who gave the declared guardian consent for an under-18 student (FR-11).
+enum GuardianRelation {
+  mother
+  father
+  guardian
+
+  @@map("guardian_relation")
+}
+
 enum EventLevel {
   school
   district
@@ -164,17 +173,22 @@ model User {
 }
 
 model Student {
-  id                String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId            String?       @unique @map("user_id") @db.Uuid
-  iinHash           String        @unique @map("iin_hash") @db.Char(64)
-  iinEncrypted      Bytes         @map("iin_encrypted")
-  phoneHash         String        @map("phone_hash") @db.Char(64)
-  phoneEncrypted    Bytes         @map("phone_encrypted")
-  fullName          String        @map("full_name") @db.VarChar(255)
-  status            StudentStatus @default(unclaimed)
-  guardianConsentAt DateTime?     @map("guardian_consent_at") @db.Timestamptz(6)
-  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                        String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId                    String?           @unique @map("user_id") @db.Uuid
+  iinHash                   String            @unique @map("iin_hash") @db.Char(64)
+  iinEncrypted              Bytes             @map("iin_encrypted")
+  phoneHash                 String            @map("phone_hash") @db.Char(64)
+  phoneEncrypted            Bytes             @map("phone_encrypted")
+  fullName                  String            @map("full_name") @db.VarChar(255)
+  status                    StudentStatus     @default(unclaimed)
+  // FR-11: declared guardian consent for an under-18 student, set when the SMS code is confirmed.
+  // All three are NULL for adults, organizer records and students registered before BE-23.
+  // The guardian's full name is personal data: AES-256-GCM like IIN and phone, never returned.
+  guardianConsentAt         DateTime?         @map("guardian_consent_at") @db.Timestamptz(6)
+  guardianRelation          GuardianRelation? @map("guardian_relation")
+  guardianFullNameEncrypted Bytes?            @map("guardian_full_name_encrypted")
+  createdAt                 DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   awards     Award[]
@@ -296,7 +310,8 @@ model ShareLinkAward {
 
 // One row per SMS code. No FK: during registration the user does not exist yet.
 // payload_encrypted holds the pending registration (IIN, phone, full name, password hash,
-// guardian consent) encrypted with AES-GCM until the code is verified (UC-1 steps 5-7).
+// guardian name and relation for an under-18 student) encrypted with AES-GCM until the code
+// is verified (UC-1 steps 5-7).
 model OtpCode {
   id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   phoneHash        String    @map("phone_hash") @db.Char(64)

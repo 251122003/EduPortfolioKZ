@@ -51,6 +51,8 @@ function existingStudent(overrides: Partial<Student> = {}): Student {
     fullName: 'СЕЙТҚАЛИ  аружан',
     status: 'unclaimed',
     guardianConsentAt: null,
+    guardianRelation: null,
+    guardianFullNameEncrypted: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,

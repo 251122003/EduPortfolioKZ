@@ -102,7 +102,7 @@ The use case diagram and the full tabular specifications (actors, pre/post-condi
 - **Main success scenario:**
   1. Student opens the registration page and selects Kazakh or Russian.
   2. Student enters IIN, full name, phone and password and ticks the consent to personal data processing (sent as `consent: true`).
-  3. If the IIN shows the student is under 18, the student confirms parental/guardian consent.
+  3. If the IIN shows the student is under 18 (the server counts the age from the IIN on its own UTC clock; no age flag from the client is accepted), the student also enters the guardian's full name and relation (`mother`, `father` or `guardian`) and declares that the guardian agrees (fields `guardianFullName`, `guardianRelation`, `guardianConsent: true`). The consent is declared by the student, not confirmed by the guardian (variant A).
   4. System validates the IIN format and checksum and checks that the IIN is not registered yet (lookup by HMAC hash).
   5. System sends a 6-digit SMS code valid for 5 minutes.
   6. Student enters the code.
@@ -115,9 +115,9 @@ The use case diagram and the full tabular specifications (actors, pre/post-condi
   - A4. Code expired: student requests a new code (at most one per 60 seconds and 3 per hour per phone).
   - A5. No student record with this IIN: an empty profile is created.
   - A5a. A record with this IIN exists, but the normalized full name or the phone differs: 409 `STUDENT_DATA_MISMATCH` with one generic text ("data does not match the organizer's record, contact the organizer") that does not say which field differs; no account is created and no awards are attached.
-  - A6. Under 18: the account is created with an empty `guardian_consent_at`, and the response carries `guardianConsentRequired: true`. Collecting the consent and limiting the account until then is a separate task.
+  - A6. Under 18 without the guardian fields (any of `guardianFullName`, `guardianRelation` missing or `guardianConsent` not exactly `true`): 422 `VALIDATION_ERROR` naming each missing field (for example `guardianConsent: Guardian consent is required`), no SMS is sent. With the fields, they travel inside the encrypted pending registration (`otp_codes.payload_encrypted`); on a correct code the student record gets `guardian_consent_at` (time of verify-otp), `guardian_relation` and the guardian's name encrypted, and verify-otp answers `guardianConsentRequired: false`. This also applies when a minor claims a record an organization created. For an adult the guardian fields are checked for shape but then ignored and never stored (the client may count the age differently on a birthday, so a 422 would block an honest user). `guardianConsentRequired: true` is now returned only for a minor whose registration was started before BE-23 (no guardian data in the payload).
   - A7. No consent to personal data processing (`consent` missing, `false` or not a boolean `true`): 422 `{ "error": { "code": "VALIDATION_ERROR", "message": "consent: Consent is required" } }`, no SMS is sent.
-- **Postconditions:** user account exists, student is `claimed`, code is marked used, event is written to the audit log. The consent time is stored in `users.consent_accepted_at`: the server takes it from its own clock when the form arrives (step 2), keeps it in the encrypted pending registration and writes it with the new user in step 7; it is also in the `user:create` audit entry. It is never returned by any endpoint. Users created before this column existed, staff and admins have NULL.
+- **Postconditions:** user account exists, student is `claimed`, code is marked used, event is written to the audit log. The guardian's name and relation are never logged, written to `audit_log` (the `student` entry carries only `guardianConsentAt`), put in URLs, returned by any endpoint or echoed in error messages. The consent time is stored in `users.consent_accepted_at`: the server takes it from its own clock when the form arrives (step 2), keeps it in the encrypted pending registration and writes it with the new user in step 7; it is also in the `user:create` audit entry. It is never returned by any endpoint. Users created before this column existed, staff and admins have NULL.
 
 ### UC-2: Organization enters awards
 
@@ -210,7 +210,7 @@ Priority: **Must** = needed for the MVP demo; **Should** = planned for the MVP, 
 | FR-8 | The system shall send a 6-digit SMS code valid for 5 minutes and shall create the account only after the correct code is entered. | Must | API test with mock SMS provider |
 | FR-9 | The system shall link an unclaimed student record to the new account only when IIN, normalized full name (case, spaces, Ё/Е ignored) and phone all match. | Must | Unit + API test |
 | FR-10 | The system shall create an empty profile when no student record has the IIN. When a record has the IIN but the normalized full name or the phone differs, the system shall refuse the registration with 409 and a generic message, and shall never attach awards on such a partial match. | Must | Unit + API test |
-| FR-11 | The system shall derive the age from the IIN and mark a student under 18 as needing parental/guardian consent. Current version: the account is created, `guardian_consent_at` stays empty and the registration response returns `guardianConsentRequired: true`; collecting the consent and restricting the account until then is a separate task. | Must | Unit test (`isMinor`) + API test |
+| FR-11 | The system shall derive the age from the IIN and mark a student under 18 as needing parental/guardian consent. Current version (BE-23, variant A): under 18 the registration requires the guardian's full name, relation and a declared consent (`guardianConsent: true`), otherwise 422 before any SMS; on verify-otp the server stores `guardian_consent_at`, `guardian_relation` and the encrypted guardian name, and returns `guardianConsentRequired: false`. An SMS confirmation sent to the guardian is future work. | Must | Unit test (`isMinor`) + API test |
 | FR-12 | The system shall show a logged-in student all own awards with status `active`, `corrected` or `revoked`, with revoked awards visibly marked. | Must | API + UI test |
 | FR-25 | The system shall authenticate a student by phone number and password, and staff (organization, admin) by email and password. | Must | API test |
 
@@ -254,7 +254,7 @@ Priority: **Must** = needed for the MVP demo; **Should** = planned for the MVP, 
 | NFR-2 | Responsive UI | The UI shall be usable from **360 px** width; layouts checked at 375, 768 and 1280 px. | Manual check, screenshots in PR |
 | NFR-3 | Type safety | All code shall compile with TypeScript `strict: true` and **zero** explicit `any` (lint rule `no-explicit-any` = error); every request body, query and path parameter shall be validated with Zod at the API boundary. | `tsc` and `oxlint` in CI |
 | NFR-4 | Testing | Each app shall keep at least **80% statement coverage**. | Coverage threshold fails CI |
-| NFR-5 | Security | Traffic shall use **HTTPS only**; passwords shall be hashed with **argon2**; IIN and phone shall be stored with **AES-256-GCM** and searched by **HMAC-SHA256**; IIN and phone shall never appear in logs, URLs, public pages or audit entries; JWT shall be kept in an `httpOnly`, `Secure`, `SameSite=Strict` cookie. | Unit tests (`identity-crypto.spec.ts`), code review, log checks |
+| NFR-5 | Security | Traffic shall use **HTTPS only**; passwords shall be hashed with **argon2**; IIN and phone shall be stored with **AES-256-GCM** and searched by **HMAC-SHA256**; the guardian's full name (FR-11) shall be stored with **AES-256-GCM** too; IIN and phone shall never appear in logs, URLs, public pages or audit entries; JWT shall be kept in an `httpOnly`, `Secure`, `SameSite=Strict` cookie. | Unit tests (`identity-crypto.spec.ts`), code review, log checks |
 | NFR-6 | Privacy | The system shall comply with the Law of the Republic of Kazakhstan "On personal data and their protection": collect only listed fields, require guardian consent under 18, and keep data inside the country for production. | Review before pilot |
 | NFR-7 | Anti-abuse | OTP codes shall expire after **5 min** and lock after **5** wrong attempts for **15 min**; at most **one SMS per phone per 60 s** and **3 SMS per phone per hour**; login, OTP check (`verify-otp`), organization registration (`POST /organizations`) and public verification shall be limited to **10 requests per minute per IP**, registration and resend (each sends an SMS) to **5**, every other route to **60** (then 429 `TOO_MANY_REQUESTS` with a `Retry-After` header). Each limit is counted per client IP **and per endpoint** (`@nestjs/throttler` keys the counter by controller, handler and IP), not as one counter for all routes. The client IP is taken from `X-Forwarded-For` added by exactly one proxy (`trust proxy` = 1, Render); limits can be changed with `RATE_LIMIT_DEFAULT`, `RATE_LIMIT_STRICT`, `RATE_LIMIT_SMS` (empty = default; a value that is not a positive integer stops the server at start). Current version: counters are kept in the memory of one instance (reset on restart); several instances will need a shared store. Public verification `GET /v/:token` is not implemented yet; the strict limit applies to it when it is (until then the code has no such route). | Automated tests (`rate-limit.e2e-spec.ts`) |
 | NFR-8 | Availability | The production service shall be available **99% per month** (≤ 7.3 h downtime); the database shall be backed up **daily** with a restore tested before release (RPO ≤ 24 h, RTO ≤ 4 h). | Uptime monitor on `/api/health`, restore test |
@@ -271,7 +271,7 @@ The full schema, ERD and design reasons are in [database-schema.md](database-sch
 |---|---|
 | `organizations` | id, name, bin, type, status, contact, created_at, updated_at |
 | `users` | id, role, login (staff only), password_hash, locale, organization_id, created_at, consent_accepted_at |
-| `students` | id, user_id, iin_hash, iin_encrypted, phone_hash, phone_encrypted, full_name, status, guardian_consent_at |
+| `students` | id, user_id, iin_hash, iin_encrypted, phone_hash, phone_encrypted, full_name, status, guardian_consent_at, guardian_relation, guardian_full_name_encrypted |
 | `events` | id, organization_id, title, event_date, level, subject |
 | `awards` | id, organization_id, event_id, student_id, place, type, document_number, status, created_by |
 | `change_requests` | id, award_id, requested_by, type, payload, reason, status, reviewed_by, review_comment |
@@ -405,7 +405,7 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | Method | Path | Description | Success | Main errors | Status |
 |---|---|---|---|---|---|
 | GET | `/health` | API and database status | 200 | 503 | done |
-| POST | `/auth/register/student` | Start student registration, send SMS; returns `{ otpId }` | 202 | 422, 429 | done |
+| POST | `/auth/register/student` | Start student registration, send SMS; under 18 the body also needs `guardianFullName`, `guardianRelation`, `guardianConsent: true`; returns `{ otpId }` | 202 | 422, 429 | done |
 | POST | `/auth/verify-otp` | Confirm code, finish registration; returns `{ studentId, guardianConsentRequired }` and sets the session cookie | 201 | 400, 409, 410, 422, 423 | done |
 | POST | `/auth/resend-otp` | Send a new code; returns a new `{ otpId }` | 202 | 422, 429 | done |
 | POST | `/auth/login` | Log in: student `{ phone, password }`, staff `{ login, password }`; returns `{ userId, role }` and sets the session cookie | 200 | 401, 422, 429 | done |
@@ -493,6 +493,7 @@ Registration codes (UC-1):
 |---|---|---|
 | 400 | `OTP_INVALID` | Wrong SMS code; `attemptsLeft` says how many tries remain |
 | 409 | `STUDENT_DATA_MISMATCH` | The IIN matches an organizer's record, but the name or phone does not (UC-1 A5a) |
+| 422 | `VALIDATION_ERROR` | Register body fails the schema, including a student under 18 without `guardianFullName`, `guardianRelation` or `guardianConsent: true` (UC-1 A6); no SMS is sent |
 | 410 | `OTP_EXPIRED` | Code expired, already used, replaced by a new one, or unknown `otpId` |
 | 423 | `OTP_LOCKED` | 5 wrong attempts; a new code for this phone is refused for 15 minutes (429) |
 | 429 | `TOO_MANY_REQUESTS` | Less than 60 s since the last code, 3 codes in the last hour, or the phone is locked |

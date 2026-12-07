@@ -27,13 +27,17 @@ const input: RegisterStudentInput = {
   password: 'Correct-Horse-1',
   locale: 'kk',
   consent: true,
+  guardian: null,
 };
+const GUARDIAN = { fullName: 'Сейтқали Мөлдір', relation: 'mother' as const };
 // The consent time stored in the pending registration: a minute before NOW.
 const CONSENT_AT = '2026-11-16T09:59:00.000Z';
 
-function payloadFor(iin: string): Uint8Array<ArrayBuffer> {
+// Without the guardian argument the payload looks like one saved before BE-23 (no guardian key).
+function payloadFor(iin: string, guardian?: typeof GUARDIAN): Uint8Array<ArrayBuffer> {
   return crypto.encrypt(
     JSON.stringify({
+      ...(guardian === undefined ? {} : { guardian }),
       iin,
       phone: input.phone,
       fullName: input.fullName,
@@ -129,6 +133,15 @@ describe('RegistrationService', () => {
       });
     });
 
+    it('keeps the guardian consent of a minor inside the encrypted payload', async () => {
+      await service.startRegistration({ ...input, iin: MINOR_IIN, guardian: GUARDIAN });
+      const issued = otp.issue.mock.calls[0][0] as { payloadEncrypted: Uint8Array };
+      const pending = JSON.parse(crypto.decrypt(issued.payloadEncrypted)) as Record<string, unknown>;
+      expect(pending.guardian).toEqual(GUARDIAN);
+      // The guardian's name travels only encrypted, never in the SMS.
+      expect(JSON.stringify(sms.sendOtp.mock.calls)).not.toContain(GUARDIAN.fullName);
+    });
+
     it('answers the same way without SMS when the IIN already has an account', async () => {
       students.isIinClaimed.mockResolvedValue(true);
       const result = await service.startRegistration(input);
@@ -204,7 +217,13 @@ describe('RegistrationService', () => {
         db,
       );
       expect(matching.linkOrCreate).toHaveBeenCalledWith(
-        { userId: 'user-1', iin: ADULT_IIN, phone: input.phone, fullName: input.fullName },
+        {
+          userId: 'user-1',
+          iin: ADULT_IIN,
+          phone: input.phone,
+          fullName: input.fullName,
+          guardian: null,
+        },
         db,
       );
       expect(audit.record).toHaveBeenCalledWith(
@@ -225,10 +244,29 @@ describe('RegistrationService', () => {
       expect(body).not.toContain(CONSENT_AT);
     });
 
-    it('returns guardianConsentRequired for a student under 18', async () => {
+    it('stores the guardian consent of a minor at the time the code is confirmed', async () => {
+      otp.check.mockResolvedValue(otpRow({ payloadEncrypted: payloadFor(MINOR_IIN, GUARDIAN) }));
+      const result = await service.completeRegistration('otp-1', '123456');
+
+      expect(result.guardianConsentRequired).toBe(false);
+      const identity = matching.linkOrCreate.mock.calls[0][0] as {
+        guardian: { fullNameEncrypted: Uint8Array; relation: string; consentAt: Date };
+      };
+      expect(identity.guardian.relation).toBe('mother');
+      expect(identity.guardian.consentAt).toEqual(NOW);
+      expect(crypto.decrypt(identity.guardian.fullNameEncrypted)).toBe(GUARDIAN.fullName);
+      expect(JSON.stringify(result)).not.toContain(GUARDIAN.fullName);
+      expect(JSON.stringify(audit.record.mock.calls)).not.toContain(GUARDIAN.fullName);
+    });
+
+    it('still asks for guardian consent when a minor started before it was collected', async () => {
       otp.check.mockResolvedValue(otpRow({ payloadEncrypted: payloadFor(MINOR_IIN) }));
       const result = await service.completeRegistration('otp-1', '123456');
       expect(result.guardianConsentRequired).toBe(true);
+      expect(matching.linkOrCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ guardian: null }),
+        db,
+      );
     });
 
     it('passes on errors from the code check and creates nothing', async () => {

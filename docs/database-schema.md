@@ -23,6 +23,7 @@ Two links are intentionally not foreign keys:
 | `locale` | `kk`, `ru` |
 | `org_status` | `pending`, `verified`, `rejected`, `suspended` |
 | `student_status` | `unclaimed`, `claimed` |
+| `guardian_relation` | `mother`, `father`, `guardian` |
 | `award_type` | `diploma`, `certificate` |
 | `award_status` | `active`, `corrected`, `revoked` |
 | `change_request_type` | `change_iin`, `revoke`, `merge_duplicates` |
@@ -78,7 +79,9 @@ Student records. Exists before the account (unclaimed) and is linked after SMS-c
 | `phone_encrypted` | `BYTEA` |  | NOT NULL | Encrypted phone number |
 | `full_name` | `VARCHAR(255)` |  | NOT NULL | Full name as entered; compared after normalization |
 | `status` | `student_status` |  | NOT NULL, DEFAULT 'unclaimed' | unclaimed / claimed |
-| `guardian_consent_at` | `TIMESTAMPTZ` |  | NULL | Guardian consent time for under-18 registrants; NULL if not required |
+| `guardian_consent_at` | `TIMESTAMPTZ` |  | NULL | When a student under 18 confirmed the SMS code after declaring guardian consent (FR-11, server clock); NULL for adults, organizer records not yet claimed and students registered before BE-23 |
+| `guardian_relation` | `guardian_relation` |  | NULL | Who gave the declared consent: mother / father / guardian; set together with `guardian_consent_at`. Never in audit_log or API responses |
+| `guardian_full_name_encrypted` | `BYTEA` |  | NULL | Guardian's full name, AES-256-GCM like IIN and phone; set together with `guardian_consent_at`. Never logged, audited or returned |
 | `created_at` | `TIMESTAMPTZ` |  | NOT NULL, DEFAULT now() | Record creation time |
 
 ### `events`

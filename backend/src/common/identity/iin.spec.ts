@@ -52,4 +52,20 @@ describe('IIN', () => {
     expect(isMinor(born2008, new Date(Date.UTC(2026, 2, 15)))).toBe(false);
     expect(isMinor(born1999, today)).toBe(false);
   });
+
+  it('counts the 18th birthday itself as adult and the last second before it as minor', () => {
+    expect(isMinor(born2008, new Date('2026-03-14T23:59:59.999Z'))).toBe(true);
+    expect(isMinor(born2008, new Date('2026-03-15T00:00:00.000Z'))).toBe(false);
+    expect(isMinor(born2008, new Date('2026-03-15T12:00:00.000Z'))).toBe(false);
+  });
+
+  it('makes someone born on 29 February an adult on 1 March of a non-leap year', () => {
+    const leapDay = makeIin('08022950012'); // 29 February 2008
+    expect(isMinor(leapDay, new Date('2026-02-28T12:00:00Z'))).toBe(true);
+    expect(isMinor(leapDay, new Date('2026-03-01T00:00:00Z'))).toBe(false);
+  });
+
+  it('refuses to guess the age from an invalid IIN', () => {
+    expect(() => isMinor('12345')).toThrow();
+  });
 });

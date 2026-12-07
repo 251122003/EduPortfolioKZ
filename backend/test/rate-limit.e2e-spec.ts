@@ -61,6 +61,20 @@ describe('Rate limits (e2e)', () => {
     expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
   });
 
+  it('applies the strict limit to public verification', async () => {
+    // An unknown token gets 404 from the database lookup; the 4th request is blocked.
+    const verify = (): request.Test =>
+      request(app.getHttpServer())
+        .get('/api/v/unknown-token-for-rate-limit')
+        .set('X-Forwarded-For', '203.0.113.6');
+    for (let i = 0; i < 3; i++) {
+      await verify().expect(404);
+    }
+    const blocked = await verify().expect(429);
+    expect(blocked.body).toEqual(TOO_MANY);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
   it('limits the SMS routes to 2 requests per IP', async () => {
     const resend = (): request.Test =>
       request(app.getHttpServer())

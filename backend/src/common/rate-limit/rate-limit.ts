@@ -7,7 +7,7 @@ export const RATE_LIMIT_TTL_MS = 60_000;
 const limitSchema = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
 const rateLimitsSchema = z.object({
-  // Every route, including the public verification page /api/v/:token.
+  // Every route without its own limit.
   RATE_LIMIT_DEFAULT: limitSchema(60),
   // Login and SMS code check: brute force of a password or a code.
   RATE_LIMIT_STRICT: limitSchema(10),
@@ -39,7 +39,7 @@ export function loadRateLimits(env: NodeJS.ProcessEnv = process.env): RateLimits
 }
 
 // The limit is read on every request (not once at import), so tests can change it with vi.stubEnv.
-/** 10 requests per minute per IP: login, OTP check and, later, GET /v/:token (NFR-7). */
+/** 10 requests per minute per IP: login, OTP check, organization registration and GET /v/:token (NFR-7). */
 export function StrictRateLimit(): MethodDecorator & ClassDecorator {
   return Throttle({ default: { ttl: RATE_LIMIT_TTL_MS, limit: () => loadRateLimits().strict } });
 }

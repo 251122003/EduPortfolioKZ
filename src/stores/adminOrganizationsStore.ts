@@ -1,10 +1,27 @@
 import { create } from 'zustand';
 import * as adminApi from '../api/admin';
 import { ApiError } from '../api/http';
-import type { AdminOrganization } from '../types/api';
+import type { AdminOrganization, OrgStatusName } from '../types/api';
 
-/** Result of the last "verify" click, shown above the list. */
-export type AdminNotice = { kind: 'verified'; name: string } | { kind: 'error'; code: string };
+/** What the admin can do with an organization (§9.2). Verify and reinstate both lead to `verified`. */
+export type AdminAction = 'verify' | 'reject' | 'suspend' | 'reinstate';
+
+/** Status sent in PATCH /admin/organizations/:id for each action. */
+export const actionStatus: Record<AdminAction, OrgStatusName> = {
+  verify: 'verified',
+  reject: 'rejected',
+  suspend: 'suspended',
+  reinstate: 'verified',
+};
+
+/** Result of the last action, shown above the list. */
+export type AdminNotice = { kind: 'done'; action: AdminAction; name: string } | { kind: 'error'; code: string };
+
+/** The action whose request runs now. */
+export interface RunningAction {
+  id: string;
+  action: AdminAction;
+}
 
 /** Errors after which the list on the screen is out of date, so it is loaded again. */
 const reloadCodes = new Set(['ORGANIZATION_STATUS_CONFLICT', 'NOT_FOUND']);
@@ -19,19 +36,19 @@ interface AdminOrganizationsState {
   loading: boolean;
   /** Error code from the last failed load, e.g. NETWORK_ERROR or FORBIDDEN. */
   error: string | null;
-  /** Id of the organization whose verification request runs; null when none. */
-  verifyingId: string | null;
+  /** The status change that runs now; null when none. */
+  running: RunningAction | null;
   notice: AdminNotice | null;
   loadOrganizations: () => Promise<void>;
-  /** Verifies a pending organization (BE-09). Ignored while another verification runs. */
-  verify: (id: string) => Promise<void>;
+  /** Verifies, rejects, suspends or reinstates an organization (BE-22). Ignored while another change runs. */
+  changeStatus: (id: string, action: AdminAction) => Promise<void>;
 }
 
 export const useAdminOrganizationsStore = create<AdminOrganizationsState>((set, get) => ({
   organizations: null,
   loading: false,
   error: null,
-  verifyingId: null,
+  running: null,
   notice: null,
 
   loadOrganizations: async () => {
@@ -48,21 +65,21 @@ export const useAdminOrganizationsStore = create<AdminOrganizationsState>((set, 
     }
   },
 
-  verify: async (id) => {
-    if (get().verifyingId !== null) return;
-    set({ verifyingId: id, notice: null });
+  changeStatus: async (id, action) => {
+    if (get().running !== null) return;
+    set({ running: { id, action }, notice: null });
     try {
-      const updated = await adminApi.verifyOrganization(id);
+      const updated = await adminApi.updateOrganizationStatus(id, actionStatus[action]);
       set((state) => ({
         organizations:
           state.organizations?.map((organization) => (organization.id === updated.id ? updated : organization)) ??
           null,
-        notice: { kind: 'verified', name: updated.name },
-        verifyingId: null,
+        notice: { kind: 'done', action, name: updated.name },
+        running: null,
       }));
     } catch (error) {
       const code = codeOf(error);
-      set({ notice: { kind: 'error', code }, verifyingId: null });
+      set({ notice: { kind: 'error', code }, running: null });
       if (reloadCodes.has(code)) void get().loadOrganizations();
     }
   },

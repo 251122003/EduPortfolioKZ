@@ -25,7 +25,7 @@ vi.mock('../../api/organization', () => ({
 
 vi.mock('../../api/admin', () => ({
   getAdminOrganizations: () => Promise.resolve({ organizations: [] }),
-  verifyOrganization: vi.fn(),
+  updateOrganizationStatus: vi.fn(),
 }));
 
 const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null };

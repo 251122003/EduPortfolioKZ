@@ -22,7 +22,7 @@ vi.mock('../../api/awards', () => ({
 
 vi.mock('../../api/admin', () => ({
   getAdminOrganizations: () => Promise.resolve({ organizations: [] }),
-  verifyOrganization: vi.fn(),
+  updateOrganizationStatus: vi.fn(),
 }));
 
 const student: MeResponse = {

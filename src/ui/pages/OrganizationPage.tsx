@@ -44,7 +44,10 @@ export function OrganizationPage(): ReactElement {
         </>
       ) : (
         <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
-          {t.organization.notVerified}
+          {/* The session always has an organization for this role; pending is the safe fallback. */}
+          {organization !== null && organization.status !== 'verified'
+            ? t.organization.notVerifiedStatus[organization.status]
+            : t.organization.notVerifiedStatus.pending}
         </p>
       )}
     </div>

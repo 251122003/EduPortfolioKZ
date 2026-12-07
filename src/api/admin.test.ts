@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeAdminOrg } from '../test/admin';
-import { getAdminOrganizations, verifyOrganization } from './admin';
+import { getAdminOrganizations, updateOrganizationStatus } from './admin';
 
 describe('admin API', () => {
   afterEach(() => {
@@ -15,15 +15,18 @@ describe('admin API', () => {
     expect(fetchFn).toHaveBeenCalledWith('/api/admin/organizations', expect.any(Object));
   });
 
-  it('verifyOrganization sends PATCH with status verified and the id encoded', async () => {
-    const organization = makeAdminOrg({ status: 'verified' });
-    const fetchFn = vi.fn().mockResolvedValue(Response.json(organization));
-    vi.stubGlobal('fetch', fetchFn);
+  it.each(['verified', 'rejected', 'suspended'] as const)(
+    'updateOrganizationStatus sends PATCH with status %s and the id encoded',
+    async (status) => {
+      const organization = makeAdminOrg({ status });
+      const fetchFn = vi.fn().mockResolvedValue(Response.json(organization));
+      vi.stubGlobal('fetch', fetchFn);
 
-    await expect(verifyOrganization('a/b')).resolves.toEqual(organization);
-    expect(fetchFn).toHaveBeenCalledWith(
-      '/api/admin/organizations/a%2Fb',
-      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status: 'verified' }) }),
-    );
-  });
+      await expect(updateOrganizationStatus('a/b', status)).resolves.toEqual(organization);
+      expect(fetchFn).toHaveBeenCalledWith(
+        '/api/admin/organizations/a%2Fb',
+        expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status }) }),
+      );
+    },
+  );
 });

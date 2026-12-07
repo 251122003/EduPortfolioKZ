@@ -1,6 +1,11 @@
 import { type ReactElement, useEffect } from 'react';
 import { errorText, getT, useT } from '../../i18n';
-import { type AdminNotice, useAdminOrganizationsStore } from '../../stores/adminOrganizationsStore';
+import {
+  type AdminAction,
+  type AdminNotice,
+  type RunningAction,
+  useAdminOrganizationsStore,
+} from '../../stores/adminOrganizationsStore';
 import type { AdminOrganization, OrgStatusName } from '../../types/api';
 import { formatTimestampDate } from '../format';
 
@@ -11,14 +16,31 @@ const statusClass: Record<OrgStatusName, string> = {
   suspended: 'bg-gray-200 text-gray-800',
 };
 
+/** Allowed actions per status (§9.2); `rejected` is final. */
+const actionsFor: Record<OrgStatusName, readonly AdminAction[]> = {
+  pending: ['verify', 'reject'],
+  verified: ['suspend'],
+  suspended: ['reinstate'],
+  rejected: [],
+};
+
+const actionClass: Record<AdminAction, string> = {
+  verify: 'bg-primary text-white hover:bg-primary-dark',
+  reinstate: 'bg-primary text-white hover:bg-primary-dark',
+  reject: 'border border-red-300 bg-white text-red-800 hover:bg-red-50',
+  suspend: 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50',
+};
+
+const summaryStatuses: readonly OrgStatusName[] = ['pending', 'verified', 'rejected', 'suspended'];
+
 function noticeText(notice: AdminNotice): string {
   const t = getT();
-  if (notice.kind === 'verified') return t.admin.verified(notice.name);
+  if (notice.kind === 'done') return t.admin.done[notice.action](notice.name);
   return notice.code === 'NOT_FOUND' ? t.admin.notFound : errorText(notice.code);
 }
 
 function Notice({ notice }: { notice: AdminNotice }): ReactElement {
-  if (notice.kind === 'verified') {
+  if (notice.kind === 'done') {
     return (
       <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 font-medium text-green-800">
         {noticeText(notice)}
@@ -35,17 +57,21 @@ function Notice({ notice }: { notice: AdminNotice }): ReactElement {
 function Summary({ organizations }: { organizations: AdminOrganization[] }): ReactElement {
   const t = useT();
   const count = (status: OrgStatusName): number => organizations.filter((item) => item.status === status).length;
+  const label: Record<OrgStatusName, string> = {
+    pending: t.admin.pendingCount,
+    verified: t.admin.verifiedCount,
+    rejected: t.admin.rejectedCount,
+    suspended: t.admin.suspendedCount,
+  };
   return (
     <section aria-label={t.admin.summaryLabel}>
-      <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
-        <div className="rounded-xl bg-white p-4 shadow-sm">
-          <dt className="text-sm text-ink/70">{t.admin.pendingCount}</dt>
-          <dd className="text-3xl font-bold text-primary">{count('pending')}</dd>
-        </div>
-        <div className="rounded-xl bg-white p-4 shadow-sm">
-          <dt className="text-sm text-ink/70">{t.admin.verifiedCount}</dt>
-          <dd className="text-3xl font-bold text-primary">{count('verified')}</dd>
-        </div>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {summaryStatuses.map((status) => (
+          <div key={status} className="rounded-xl bg-white p-4 shadow-sm">
+            <dt className="text-sm text-ink/70">{label[status]}</dt>
+            <dd className="text-3xl font-bold text-primary">{count(status)}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );
@@ -53,15 +79,14 @@ function Summary({ organizations }: { organizations: AdminOrganization[] }): Rea
 
 interface OrganizationCardProps {
   organization: AdminOrganization;
-  /** True while this organization's verification runs. */
-  verifying: boolean;
-  /** True while any verification runs: one request at a time. */
-  busy: boolean;
-  onVerify: (id: string) => void;
+  /** The status change that runs now, on any card: one request at a time. */
+  running: RunningAction | null;
+  onAction: (id: string, action: AdminAction) => void;
 }
 
-function OrganizationCard({ organization, verifying, busy, onVerify }: OrganizationCardProps): ReactElement {
+function OrganizationCard({ organization, running, onAction }: OrganizationCardProps): ReactElement {
   const t = useT();
+  const actions = actionsFor[organization.status];
   return (
     <article
       aria-label={organization.name}
@@ -76,16 +101,17 @@ function OrganizationCard({ organization, verifying, busy, onVerify }: Organizat
           <span className="sr-only">{t.admin.statusLabel}: </span>
           {t.admin.status[organization.status]}
         </p>
-        {organization.status === 'pending' && (
+        {actions.map((action) => (
           <button
+            key={action}
             type="button"
-            onClick={() => onVerify(organization.id)}
-            disabled={busy}
-            className="min-h-11 w-full rounded-lg bg-primary px-5 font-medium text-white hover:bg-primary-dark disabled:opacity-50 sm:w-auto"
+            onClick={() => onAction(organization.id, action)}
+            disabled={running !== null}
+            className={`min-h-11 w-full rounded-lg px-5 font-medium disabled:opacity-50 sm:w-auto ${actionClass[action]}`}
           >
-            {verifying ? t.admin.verifying : t.admin.verify}
+            {running?.id === organization.id && running.action === action ? t.admin.running : t.admin.actions[action]}
           </button>
-        )}
+        ))}
       </div>
     </article>
   );
@@ -97,10 +123,10 @@ export function AdminOrganizationsContainer(): ReactElement {
   const organizations = useAdminOrganizationsStore((state) => state.organizations);
   const loading = useAdminOrganizationsStore((state) => state.loading);
   const error = useAdminOrganizationsStore((state) => state.error);
-  const verifyingId = useAdminOrganizationsStore((state) => state.verifyingId);
+  const running = useAdminOrganizationsStore((state) => state.running);
   const notice = useAdminOrganizationsStore((state) => state.notice);
   const loadOrganizations = useAdminOrganizationsStore((state) => state.loadOrganizations);
-  const verify = useAdminOrganizationsStore((state) => state.verify);
+  const changeStatus = useAdminOrganizationsStore((state) => state.changeStatus);
 
   useEffect(() => {
     // A notice from an earlier visit is out of date.
@@ -158,9 +184,8 @@ export function AdminOrganizationsContainer(): ReactElement {
           <li key={organization.id}>
             <OrganizationCard
               organization={organization}
-              verifying={verifyingId === organization.id}
-              busy={verifyingId !== null}
-              onVerify={(id) => void verify(id)}
+              running={running}
+              onAction={(id, action) => void changeStatus(id, action)}
             />
           </li>
         ))}

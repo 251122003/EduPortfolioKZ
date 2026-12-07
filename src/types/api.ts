@@ -32,6 +32,15 @@ export type {
   UpdateOrganizationStatusRequest,
 } from '../../backend/src/admin/admin-organizations.types';
 export type {
+  AdminAiFlag,
+  AdminAiFlagsResponse,
+  AiFlagDecisionName,
+  AiFlagReason,
+  AiFlagStatusName,
+  AiRuleCodeName,
+  UpdateAiFlagStatusRequest,
+} from '../../backend/src/admin/admin-ai-flags.types';
+export type {
   OrganizationRegisteredResponse,
   OrganizationTypeName,
   RegisterOrganizationRequest,

@@ -1,4 +1,25 @@
-import type { AdminOrganization, MeResponse } from '../types/api';
+import type { AdminAiFlag, AdminOrganization, MeResponse } from '../types/api';
+
+/** Test helper: an open AI flag as the admin sees it; pass fields to override. */
+export function makeAiFlag(overrides: Partial<AdminAiFlag> = {}): AdminAiFlag {
+  return {
+    id: 'f1',
+    score: 0.7,
+    reasons: [{ source: 'rule', code: 'FUTURE_EVENT_DATE' }],
+    model: null,
+    status: 'open',
+    createdAt: '2026-12-05T08:30:00.000Z',
+    award: {
+      documentNumber: 'DOC-001',
+      type: 'diploma',
+      place: 1,
+      status: 'active',
+      event: { title: 'City Olympiad', date: '2027-03-01', level: 'regional' },
+      organization: { name: 'Demo School' },
+    },
+    ...overrides,
+  };
+}
 
 /** Test helper: an organization as the admin sees it; pass fields to override. */
 export function makeAdminOrg(overrides: Partial<AdminOrganization> = {}): AdminOrganization {

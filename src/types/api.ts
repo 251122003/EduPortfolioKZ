@@ -29,3 +29,8 @@ export type {
   OrgStatusName,
   UpdateOrganizationStatusRequest,
 } from '../../backend/src/admin/admin-organizations.types';
+export type {
+  OrganizationRegisteredResponse,
+  OrganizationTypeName,
+  RegisterOrganizationRequest,
+} from '../../backend/src/organizations/organizations.types';

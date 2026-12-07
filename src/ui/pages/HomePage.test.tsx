@@ -39,6 +39,10 @@ describe('HomePage', () => {
 
     expect(screen.getByRole('link', { name: 'Зарегистрироваться' })).toHaveAttribute('href', '/register');
     expect(screen.getByRole('link', { name: 'Проверить диплом' })).toHaveAttribute('href', '#how-it-works');
+    expect(screen.getByRole('link', { name: 'Зарегистрировать организацию' })).toHaveAttribute(
+      'href',
+      '/register/organization',
+    );
     expect(screen.getByRole('link', { name: 'Войти' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'EduPortfolio KZ' })).toHaveAttribute('href', '/');
   });

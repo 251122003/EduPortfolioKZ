@@ -9,6 +9,7 @@ import { LoginPage } from './ui/pages/LoginPage';
 import { NotFoundPage } from './ui/pages/NotFoundPage';
 import { OrganizationPage } from './ui/pages/OrganizationPage';
 import { ProfilePage } from './ui/pages/ProfilePage';
+import { RegisterOrganizationPage } from './ui/pages/RegisterOrganizationPage';
 import { RegisterOtpPage } from './ui/pages/RegisterOtpPage';
 import { RegisterPage } from './ui/pages/RegisterPage';
 import { VerifyPage } from './ui/pages/VerifyPage';
@@ -20,6 +21,7 @@ export const routes: RouteObject[] = [
       { path: '/', element: <HomePage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/register/otp', element: <RegisterOtpPage /> },
+      { path: '/register/organization', element: <RegisterOrganizationPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/v/:token', element: <VerifyPage /> },
       {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/http';
 import * as organizationApi from '../../api/organization';
 import { routes } from '../../router';
+import { useChangeRequestsStore } from '../../stores/changeRequestsStore';
 import { useEventsStore } from '../../stores/eventsStore';
 import { useLanguageStore } from '../../stores/languageStore';
 import { useOrganizationStore } from '../../stores/organizationStore';
@@ -29,6 +30,15 @@ vi.mock('../../api/organization', () => ({
   createEvent: vi.fn(),
   createAward: vi.fn(),
   updateAward: vi.fn(),
+}));
+
+// The change request form and "My requests" are tested in their own container tests;
+// here "My requests" only needs an empty list.
+vi.mock('../../api/changeRequests', () => ({
+  createChangeRequest: vi.fn(),
+  getChangeRequests: () => Promise.resolve({ changeRequests: [] }),
+  getAdminChangeRequests: () => Promise.resolve({ changeRequests: [] }),
+  reviewChangeRequest: vi.fn(),
 }));
 
 function renderOrg(): void {
@@ -711,5 +721,33 @@ describe('OrganizationPage: edit an award', () => {
 
     expect(await screen.findByText('Марапат түзетілді')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: /Диплом/ })).toHaveTextContent('Түзетілген');
+  });
+});
+
+describe('OrganizationPage: my change requests (FE-22)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useLanguageStore.setState({ language: 'ru' });
+    useOrganizationStore.setState({ awards: null, loading: false, error: null });
+    useEventsStore.setState({ events: null, loading: false, error: null });
+    useChangeRequestsStore.setState({ requests: null, loading: false, error: null });
+    vi.mocked(organizationApi.getEvents).mockResolvedValue({ events: [] });
+    vi.mocked(organizationApi.getOrganizationAwards).mockResolvedValue({ awards: [] });
+  });
+
+  it('shows "Мои заявки" under the issued awards for a verified organization', async () => {
+    useSessionStore.setState({ user: makeOrgUser(), checked: true, loading: false, error: null });
+    renderOrg();
+
+    const section = await screen.findByRole('region', { name: 'Мои заявки' });
+    expect(await within(section).findByText('Заявок пока нет')).toBeInTheDocument();
+  });
+
+  it('has no "Мои заявки" for an organization that is not verified', () => {
+    useSessionStore.setState({ user: makeOrgUser('pending'), checked: true, loading: false, error: null });
+    renderOrg();
+
+    expect(screen.queryByRole('region', { name: 'Мои заявки' })).not.toBeInTheDocument();
+    expect(useChangeRequestsStore.getState().loading).toBe(false);
   });
 });

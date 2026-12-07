@@ -8,16 +8,25 @@ interface OrgAwardCardProps {
   award: OrganizationAward;
   /** Opens the edit form (UC-4 A1); without it the card has no "Edit" button. */
   onEdit?: () => void;
-  /** Disables "Edit", e.g. while another award is being edited. */
+  /** Disables "Edit" and "Request a change", e.g. while another award has an open form. */
   editDisabled?: boolean;
-  /** The edit form; shown instead of the details while the award is edited. */
+  /** Opens the change request form (UC-4 step 1); without it the card has no such button. */
+  onRequestChange?: () => void;
+  /** The open form (edit or change request); shown instead of the details. */
   editForm?: ReactNode;
   /** Short result of the last edit, e.g. "award corrected". */
   notice?: string | null;
 }
 
 /** One award issued by the organization. Revoked awards are muted and cannot be edited. */
-export function OrgAwardCard({ award, onEdit, editDisabled = false, editForm, notice }: OrgAwardCardProps): ReactElement {
+export function OrgAwardCard({
+  award,
+  onEdit,
+  editDisabled = false,
+  onRequestChange,
+  editForm,
+  notice,
+}: OrgAwardCardProps): ReactElement {
   const t = useT();
   const revoked = award.status === 'revoked';
   const titleId = `org-award-${award.id}-title`;
@@ -50,15 +59,30 @@ export function OrgAwardCard({ award, onEdit, editDisabled = false, editForm, no
               {notice}
             </p>
           )}
-          {onEdit !== undefined && !revoked && (
-            <button
-              type="button"
-              onClick={onEdit}
-              disabled={editDisabled}
-              className="min-h-11 w-full rounded-lg border border-primary px-5 py-2 font-medium text-primary hover:bg-primary/5 disabled:opacity-50 sm:w-auto"
-            >
-              {t.organization.edit}
-            </button>
+          {!revoked && (onEdit !== undefined || onRequestChange !== undefined) && (
+            // One column on phones; side by side, wrapping in narrow cards, from 640 px.
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {onEdit !== undefined && (
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  disabled={editDisabled}
+                  className="min-h-11 w-full rounded-lg border border-primary px-5 py-2 font-medium text-primary hover:bg-primary/5 disabled:opacity-50 sm:w-auto"
+                >
+                  {t.organization.edit}
+                </button>
+              )}
+              {onRequestChange !== undefined && (
+                <button
+                  type="button"
+                  onClick={onRequestChange}
+                  disabled={editDisabled}
+                  className="min-h-11 w-full rounded-lg border border-ink/20 px-5 py-2 font-medium text-ink hover:bg-ink/5 disabled:opacity-50 sm:w-auto"
+                >
+                  {t.organization.changeRequests.request}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

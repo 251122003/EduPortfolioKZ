@@ -95,6 +95,43 @@ export function FormField({ id, label, hint, error, ...inputProps }: FieldProps)
   );
 }
 
+type TextAreaProps = Omit<
+  ComponentPropsWithoutRef<'textarea'>,
+  'id' | 'aria-describedby' | 'aria-invalid' | 'className'
+>;
+
+interface TextAreaFieldProps extends TextAreaProps {
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string | null;
+}
+
+/** Multi-line text with a label, an optional hint and an error under it. */
+export function TextAreaField({ id, label, hint, error, ...textAreaProps }: TextAreaFieldProps): ReactElement {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, hint, error)}
+        className={controlClass}
+        {...textAreaProps}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-ink/60">
+          {hint}
+        </p>
+      )}
+      <FieldError id={id} error={error} />
+    </div>
+  );
+}
+
 /**
  * Checkbox with the label on the right and an error under it.
  * The label is part of the tap target, so the row is at least 44 px high.

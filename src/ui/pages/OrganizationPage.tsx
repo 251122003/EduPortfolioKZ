@@ -5,6 +5,7 @@ import { PageTitle } from '../components/PageTitle';
 import { EventsContainer } from '../containers/EventsContainer';
 import { IssueAwardForm } from '../containers/IssueAwardForm';
 import { OrgAwardsContainer } from '../containers/OrgAwardsContainer';
+import { OrgChangeRequestsContainer } from '../containers/OrgChangeRequestsContainer';
 
 /** Organization area (UC-2). Opened only by the organization role (RequireRole in router.tsx). */
 export function OrganizationPage(): ReactElement {
@@ -40,6 +41,12 @@ export function OrganizationPage(): ReactElement {
               {t.organization.awardsTitle}
             </h2>
             <OrgAwardsContainer />
+          </section>
+          <section aria-labelledby="org-change-requests-title" className="space-y-4">
+            <h2 id="org-change-requests-title" className="text-xl font-semibold">
+              {t.organization.changeRequests.myTitle}
+            </h2>
+            <OrgChangeRequestsContainer />
           </section>
         </>
       ) : (

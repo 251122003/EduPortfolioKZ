@@ -15,7 +15,7 @@ export interface UserProfile {
   id: string;
   role: UserRole;
   locale: Locale;
-  student: { id: string } | null;
+  student: { id: string; fullName: string } | null;
   organization: { id: string; name: string; status: OrgStatus } | null;
 }
 
@@ -46,7 +46,7 @@ export class UserRepository {
         id: true,
         role: true,
         locale: true,
-        student: { select: { id: true } },
+        student: { select: { id: true, fullName: true } },
         organization: { select: { id: true, name: true, status: true } },
       },
     });

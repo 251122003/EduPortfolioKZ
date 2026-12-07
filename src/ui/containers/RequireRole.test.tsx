@@ -28,8 +28,8 @@ vi.mock('../../api/admin', () => ({
   updateOrganizationStatus: vi.fn(),
 }));
 
-const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null };
-const admin: MeResponse = { userId: 'u3', role: 'admin', locale: 'ru', studentId: null, organization: null };
+const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null };
+const admin: MeResponse = { userId: 'u3', role: 'admin', locale: 'ru', studentId: null, organization: null, fullName: null };
 
 function renderAt(path: string): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: [path] });

@@ -35,7 +35,7 @@ vi.mock('../../api/admin', () => ({
   updateOrganizationStatus: vi.fn(),
 }));
 
-const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null };
+const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null };
 
 const pending = makeAdminOrg({ id: 'o1', name: 'Demo Pending School', createdAt: '2026-12-04T10:00:00.000Z' });
 const verified = makeAdminOrg({

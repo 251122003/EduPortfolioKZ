@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { useSessionStore } from '../../stores/sessionStore';
 import { PageTitle } from '../components/PageTitle';
 import { MyAwardsContainer } from '../containers/MyAwardsContainer';
 
@@ -21,6 +22,7 @@ function needsGuardianConsent(state: unknown): boolean {
 export function ProfilePage(): ReactElement {
   const t = useT();
   const location = useLocation();
+  const fullName = useSessionStore((state) => state.user?.fullName ?? null);
 
   return (
     <div className="space-y-6">
@@ -29,7 +31,11 @@ export function ProfilePage(): ReactElement {
           {t.profile.guardianConsent}
         </p>
       )}
-      <PageTitle>{t.awards.title}</PageTitle>
+      <div className="space-y-1">
+        <PageTitle>{t.awards.title}</PageTitle>
+        {/* From the session (GET /auth/me), so it shows while awards load; none for an old session. */}
+        {fullName && <p className="text-ink/70">{fullName}</p>}
+      </div>
       <MyAwardsContainer />
     </div>
   );

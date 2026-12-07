@@ -68,7 +68,7 @@ describe('ShareLinksContainer on /me', () => {
     useAwardsStore.setState({ awards: null, loading: false, error: null });
     useShareLinksStore.setState({ links: null, loading: false, error: null });
     useSessionStore.setState({
-      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null },
+      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null },
       checked: true,
       loading: false,
       error: null,

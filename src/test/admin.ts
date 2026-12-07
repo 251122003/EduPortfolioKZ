@@ -18,4 +18,5 @@ export const adminUser: MeResponse = {
   locale: 'ru',
   studentId: null,
   organization: null,
+  fullName: null,
 };

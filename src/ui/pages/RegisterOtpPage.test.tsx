@@ -165,6 +165,7 @@ describe('RegisterOtpPage', () => {
       locale: 'ru',
       studentId: 's1',
       organization: null,
+      fullName: null,
     });
     const router = renderOtp();
     enterCode('123456');

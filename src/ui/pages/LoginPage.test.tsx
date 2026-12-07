@@ -31,6 +31,7 @@ const student: MeResponse = {
   locale: 'ru',
   studentId: 's1',
   organization: null,
+  fullName: null,
 };
 
 const organization: MeResponse = {
@@ -39,6 +40,7 @@ const organization: MeResponse = {
   locale: 'ru',
   studentId: null,
   organization: { id: 'o1', name: 'Школа №1', status: 'verified' },
+  fullName: null,
 };
 
 function renderLogin(state?: unknown): ReturnType<typeof createMemoryRouter> {

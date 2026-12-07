@@ -73,6 +73,8 @@ export interface MeResponse {
     name: string;
     status: 'pending' | 'verified' | 'rejected' | 'suspended';
   } | null;
+  /** The student's full name (FR-12); set for students only. Never IIN or phone. */
+  fullName: string | null;
 }
 
 /** Body of every error response. */

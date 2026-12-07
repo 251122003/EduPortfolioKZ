@@ -49,7 +49,7 @@ describe('HomePage', () => {
 
   it('shows Logout instead of Login when signed in', () => {
     useSessionStore.setState({
-      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null },
+      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null },
     });
     renderAt('/');
 

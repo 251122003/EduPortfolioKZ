@@ -104,21 +104,46 @@ describe('LoginService', () => {
         locale: 'ru',
         studentId: null,
         organization,
+        fullName: null,
       });
     });
 
-    it('returns the student id for a student', async () => {
+    it('returns no student id, organization or full name for an admin', async () => {
+      users.findProfile.mockResolvedValue({
+        id: 'u-3',
+        role: 'admin',
+        locale: 'ru',
+        student: null,
+        organization: null,
+      });
+      await expect(service.me('u-3')).resolves.toEqual({
+        userId: 'u-3',
+        role: 'admin',
+        locale: 'ru',
+        studentId: null,
+        organization: null,
+        fullName: null,
+      });
+    });
+
+    it('returns the student id and full name for a student, nothing else', async () => {
       users.findProfile.mockResolvedValue({
         id: 'u-1',
         role: 'student',
         locale: 'kk',
-        student: { id: 'student-1' },
+        student: { id: 'student-1', fullName: 'Сейтқали Аружан' },
         organization: null,
       });
-      await expect(service.me('u-1')).resolves.toMatchObject({
+      const me = await service.me('u-1');
+      expect(me).toEqual({
+        userId: 'u-1',
+        role: 'student',
+        locale: 'kk',
         studentId: 'student-1',
         organization: null,
+        fullName: 'Сейтқали Аружан',
       });
+      expect(JSON.stringify(me)).not.toMatch(/iin|phone|hash|encrypted/i);
     });
 
     it('answers 401 when the user no longer exists', async () => {

@@ -7,6 +7,7 @@ import { configureApp } from '../src/app.setup.js';
 // End-to-end test of sign-in (FR-25) against the real local database from backend/.env.
 // Needs the demo data: run `npx prisma db seed` once before this test.
 const ORG_LOGIN = 'org@eduportfolio.test';
+const ADMIN_LOGIN = 'admin@eduportfolio.test';
 const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'Demo-Password-2026';
 
 function sessionCookie(response: request.Response): string {
@@ -58,6 +59,7 @@ describe('Sign-in and session (e2e)', () => {
       locale: 'ru',
       studentId: null,
       organization: { id: expect.any(String), name: 'Demo Olympiad Center', status: 'verified' },
+      fullName: null,
     });
 
     const logout = await request(app.getHttpServer())
@@ -70,6 +72,26 @@ describe('Sign-in and session (e2e)', () => {
 
     // After logout the browser has no cookie any more.
     await request(app.getHttpServer()).get('/api/auth/me').expect(401);
+  });
+
+  it('shows the seed admin in /api/auth/me without student data', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ login: ADMIN_LOGIN, password: SEED_PASSWORD })
+      .expect(200);
+
+    const me = await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Cookie', sessionCookie(login).split(';')[0])
+      .expect(200);
+    expect(me.body).toEqual({
+      userId: (login.body as { userId: string }).userId,
+      role: 'admin',
+      locale: expect.any(String),
+      studentId: null,
+      organization: null,
+      fullName: null,
+    });
   });
 
   it('answers 401 UNAUTHORIZED on /api/auth/me without a cookie or with a forged one', async () => {

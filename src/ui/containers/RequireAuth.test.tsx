@@ -42,7 +42,7 @@ describe('RequireAuth', () => {
 
   it('opens /me for a signed-in user', async () => {
     useSessionStore.setState({
-      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null },
+      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null },
       checked: true,
       loading: false,
       error: null,

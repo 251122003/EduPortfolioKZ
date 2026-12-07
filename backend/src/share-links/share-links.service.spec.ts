@@ -1,5 +1,8 @@
 import { HttpException } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import type { AuditLogRepository } from '../auth/repositories/audit-log.repository.js';
+import { IdentityCrypto } from '../common/identity/identity-crypto.js';
+import { iinCheckDigit } from '../common/identity/iin.js';
 import type { DbClient, TransactionRunner } from '../prisma/transaction-runner.js';
 import type { ShareLinksRepository, VerificationRow } from './share-links.repository.js';
 import { ShareLinksService } from './share-links.service.js';
@@ -8,6 +11,21 @@ import { hashShareToken } from './share-token.js';
 const db = {} as DbClient;
 const NOW = new Date('2026-12-07T10:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
+const crypto = new IdentityCrypto(randomBytes(32).toString('hex'), randomBytes(32).toString('hex'));
+
+/** A valid synthetic IIN for a birth date YYMMDD of the 2000s. */
+function iinBornOn(birth: string): string {
+  for (let serial = 0; ; serial += 1) {
+    const first11 = `${birth}5${serial.toString().padStart(4, '0')}`;
+    const check = iinCheckDigit(first11);
+    if (check !== null) {
+      return `${first11}${check}`;
+    }
+  }
+}
+
+const ADULT_IIN = iinBornOn('070101'); // 19 on NOW
+const MINOR_IIN = iinBornOn('100101'); // 16 on NOW
 
 async function failure(promise: Promise<unknown>): Promise<{ status: number; code: unknown }> {
   const error = await promise.then(
@@ -57,6 +75,7 @@ function verificationRow(overrides: Partial<VerificationRow> = {}): Verification
 describe('ShareLinksService', () => {
   const repository = {
     findStudentIdByUserId: vi.fn(),
+    findGuardianConsent: vi.fn(),
     findShareableAwardIds: vi.fn(),
     createLink: vi.fn(),
     listLinks: vi.fn(),
@@ -72,6 +91,7 @@ describe('ShareLinksService', () => {
     repository as unknown as ShareLinksRepository,
     audit as unknown as AuditLogRepository,
     transactions as unknown as TransactionRunner,
+    crypto,
     () => NOW,
     'https://edu.example.kz',
   );
@@ -79,6 +99,10 @@ describe('ShareLinksService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     repository.findStudentIdByUserId.mockResolvedValue('student-1');
+    repository.findGuardianConsent.mockResolvedValue({
+      guardianConsentAt: null,
+      iinEncrypted: crypto.encrypt(ADULT_IIN),
+    });
     repository.findShareableAwardIds.mockResolvedValue(['award-1', 'award-2']);
     repository.createLink.mockImplementation((data: { expiresAt: Date }) =>
       Promise.resolve({ id: 'link-1', expiresAt: data.expiresAt }),
@@ -142,6 +166,46 @@ describe('ShareLinksService', () => {
       await expect(
         failure(service.create('user-1', { awardIds: ['award-1'], expiresInDays: 30 })),
       ).resolves.toEqual({ status: 401, code: 'UNAUTHORIZED' });
+    });
+
+    describe('guardian consent (FR-11)', () => {
+      const input = { awardIds: ['award-1', 'award-2'], expiresInDays: 30 };
+
+      it('refuses a minor without consent with 403 and writes nothing', async () => {
+        repository.findGuardianConsent.mockResolvedValue({
+          guardianConsentAt: null,
+          iinEncrypted: crypto.encrypt(MINOR_IIN),
+        });
+
+        await expect(failure(service.create('user-1', input))).resolves.toEqual({
+          status: 403,
+          code: 'GUARDIAN_CONSENT_REQUIRED',
+        });
+        expect(repository.findGuardianConsent).toHaveBeenCalledWith('student-1');
+        expect(transactions.run).not.toHaveBeenCalled();
+        expect(repository.findShareableAwardIds).not.toHaveBeenCalled();
+        expect(repository.createLink).not.toHaveBeenCalled();
+        expect(audit.record).not.toHaveBeenCalled();
+      });
+
+      it('lets a minor with consent share without decrypting the IIN', async () => {
+        repository.findGuardianConsent.mockResolvedValue({
+          guardianConsentAt: new Date('2026-11-01T00:00:00.000Z'),
+          iinEncrypted: crypto.encrypt(MINOR_IIN),
+        });
+        const decrypt = vi.spyOn(crypto, 'decrypt');
+
+        await expect(service.create('user-1', input)).resolves.toMatchObject({ id: 'link-1' });
+        expect(decrypt).not.toHaveBeenCalled();
+        decrypt.mockRestore();
+        expect(repository.createLink).toHaveBeenCalledTimes(1);
+      });
+
+      it('lets an adult without consent share', async () => {
+        await expect(service.create('user-1', input)).resolves.toMatchObject({ id: 'link-1' });
+        expect(repository.createLink).toHaveBeenCalledTimes(1);
+        expect(audit.record).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

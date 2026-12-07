@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   GoneException,
   type HttpException,
   NotFoundException,
@@ -13,6 +14,14 @@ export function awardsNotShareable(): HttpException {
   return new UnprocessableEntityException({
     code: 'AWARDS_NOT_SHAREABLE',
     message: 'Only own awards that are not revoked can be shared',
+  });
+}
+
+// FR-11, UC-1 A6: a student under 18 without guardian consent cannot share awards yet.
+export function guardianConsentRequired(): HttpException {
+  return new ForbiddenException({
+    code: 'GUARDIAN_CONSENT_REQUIRED',
+    message: 'Guardian consent is required to share awards',
   });
 }
 

@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { notSignedIn } from '../auth/auth.errors.js';
 import { CLOCK, type Clock } from '../auth/clock.js';
 import { AuditLogRepository } from '../auth/repositories/audit-log.repository.js';
+import { IdentityCrypto } from '../common/identity/identity-crypto.js';
+import { isMinor } from '../common/identity/iin.js';
 import { TransactionRunner } from '../prisma/transaction-runner.js';
 import { APP_BASE_URL } from './app-base-url.js';
 import type {
@@ -13,7 +15,12 @@ import type {
   VerificationAward,
   VerificationResponse,
 } from './share-links.contracts.js';
-import { awardsNotShareable, shareLinkGone, shareLinkNotFound } from './share-links.errors.js';
+import {
+  awardsNotShareable,
+  guardianConsentRequired,
+  shareLinkGone,
+  shareLinkNotFound,
+} from './share-links.errors.js';
 import {
   type ShareLinkRow,
   ShareLinksRepository,
@@ -31,6 +38,7 @@ export class ShareLinksService {
     private readonly repository: ShareLinksRepository,
     private readonly audit: AuditLogRepository,
     private readonly transactions: TransactionRunner,
+    private readonly crypto: IdentityCrypto,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(APP_BASE_URL) private readonly baseUrl: string,
   ) {}
@@ -38,6 +46,7 @@ export class ShareLinksService {
   /** POST /me/share-links. */
   async create(userId: string, input: CreateShareLinkInput): Promise<ShareLinkCreatedResponse> {
     const studentId = await this.requireStudent(userId);
+    await this.requireGuardianConsent(studentId);
     const token = generateShareToken();
     const expiresAt = new Date(this.clock().getTime() + input.expiresInDays * DAY_MS);
 
@@ -128,6 +137,20 @@ export class ShareLinksService {
       throw notSignedIn();
     }
     return studentId;
+  }
+
+  /**
+   * FR-11, UC-1 A6: a student under 18 without guardian consent cannot share awards.
+   * The IIN is decrypted only when no consent is stored, kept in memory and never logged.
+   */
+  private async requireGuardianConsent(studentId: string): Promise<void> {
+    const student = await this.repository.findGuardianConsent(studentId);
+    if (student === null || student.guardianConsentAt !== null) {
+      return;
+    }
+    if (isMinor(this.crypto.decrypt(student.iinEncrypted), this.clock())) {
+      throw guardianConsentRequired();
+    }
   }
 }
 

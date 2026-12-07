@@ -24,6 +24,14 @@ vi.mock('../../api/awards', () => ({
   getMyAwards: vi.fn(),
 }));
 
+// The "share awards" block under the list loads the links (tested in ShareLinksContainer.test.tsx).
+vi.mock('../../api/shareLinks', () => ({
+  createShareLink: vi.fn(),
+  listShareLinks: vi.fn(() => new Promise(() => undefined)),
+  revokeShareLink: vi.fn(),
+  getVerification: vi.fn(),
+}));
+
 const STUDENT_NAME = 'Сейтқали Аружан';
 
 function renderProfile(state?: unknown): ReturnType<typeof createMemoryRouter> {

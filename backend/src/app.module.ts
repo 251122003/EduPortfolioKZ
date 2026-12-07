@@ -12,6 +12,7 @@ import { HealthModule } from './health/health.module.js';
 import { OrganizationAwardsModule } from './organization-awards/organization-awards.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ShareLinksModule } from './share-links/share-links.module.js';
 
 // Root module: connects the feature modules. New modules (auth, awards, ...) are added to imports.
 // The global filter and the cookie parser are registered here (not in main.ts),
@@ -31,6 +32,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     OrganizationAwardsModule,
     AdminModule,
     OrganizationsModule,
+    ShareLinksModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

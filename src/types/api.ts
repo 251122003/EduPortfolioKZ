@@ -36,3 +36,12 @@ export type {
   OrganizationTypeName,
   RegisterOrganizationRequest,
 } from '../../backend/src/organizations/organizations.types';
+export type {
+  CreateShareLinkRequest,
+  ShareLinkCreatedResponse,
+  ShareLinkStatusName,
+  StudentShareLink,
+  StudentShareLinksResponse,
+  VerificationAward,
+  VerificationResponse,
+} from '../../backend/src/share-links/share-links.types';

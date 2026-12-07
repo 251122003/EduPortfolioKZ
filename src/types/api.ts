@@ -41,6 +41,18 @@ export type {
   UpdateAiFlagStatusRequest,
 } from '../../backend/src/admin/admin-ai-flags.types';
 export type {
+  AdminChangeRequest,
+  AdminChangeRequestsResponse,
+  ChangeIinPayload,
+  ChangeRequestDecisionName,
+  ChangeRequestStatusName,
+  ChangeRequestTypeName,
+  CreateChangeRequestRequest,
+  OrganizationChangeRequest,
+  OrganizationChangeRequestsResponse,
+  ReviewChangeRequestRequest,
+} from '../../backend/src/change-requests/change-requests.types';
+export type {
   OrganizationRegisteredResponse,
   OrganizationTypeName,
   RegisterOrganizationRequest,

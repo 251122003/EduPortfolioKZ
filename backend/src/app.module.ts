@@ -6,6 +6,7 @@ import { AdminModule } from './admin/admin.module.js';
 import { AiReviewModule } from './ai-review/ai-review.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AwardsModule } from './awards/awards.module.js';
+import { ChangeRequestsModule } from './change-requests/change-requests.module.js';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter.js';
 import { IdentityModule } from './common/identity/identity.module.js';
 import { loadRateLimits, RATE_LIMIT_TTL_MS } from './common/rate-limit/rate-limit.js';
@@ -34,6 +35,7 @@ import { ShareLinksModule } from './share-links/share-links.module.js';
     AdminModule,
     OrganizationsModule,
     ShareLinksModule,
+    ChangeRequestsModule,
     AiReviewModule,
   ],
   providers: [

@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { forbidden } from '../auth/auth.errors.js';
 import { AuditLogRepository } from '../auth/repositories/audit-log.repository.js';
-import { StudentRepository } from '../auth/repositories/student.repository.js';
-import { IdentityCrypto, normalizeName } from '../common/identity/identity-crypto.js';
 import { type DbClient, TransactionRunner } from '../prisma/transaction-runner.js';
 import type {
   CreateAwardInput,
@@ -19,7 +17,6 @@ import {
   awardRevoked,
   eventNotFound,
   organizationNotVerified,
-  participantDataMismatch,
 } from './organization-awards.errors.js';
 import {
   type AwardChanges,
@@ -28,6 +25,7 @@ import {
   type OrganizationAwardRow,
   OrganizationAwardsRepository,
 } from './organization-awards.repository.js';
+import { ParticipantResolver } from './participant-resolver.js';
 
 /** Values of changed fields for audit_log before/after: never IIN, phone or names. */
 type AuditValues = Record<string, string | number | null>;
@@ -39,10 +37,9 @@ type AuditValues = Record<string, string | number | null>;
 export class OrganizationAwardsService {
   constructor(
     private readonly repository: OrganizationAwardsRepository,
-    private readonly students: StudentRepository,
+    private readonly participants: ParticipantResolver,
     private readonly audit: AuditLogRepository,
     private readonly transactions: TransactionRunner,
-    private readonly crypto: IdentityCrypto,
   ) {}
 
   /** POST /events. */
@@ -100,7 +97,8 @@ export class OrganizationAwardsService {
       if (await this.repository.documentNumberExists(organizationId, input.documentNumber, db)) {
         throw awardExists();
       }
-      const studentId = await this.findOrCreateStudent(userId, input, db);
+      // UC-2 steps 3-4: existing student by IIN hash, or a new `unclaimed` one (A4: 409 on mismatch).
+      const studentId = await this.participants.findOrCreate(userId, input, db);
       const created = await this.repository.createAward(
         {
           organizationId,
@@ -267,52 +265,6 @@ export class OrganizationAwardsService {
       db,
     );
     return event;
-  }
-
-  /**
-   * UC-2 steps 3-4: finds the student by IIN hash, or creates an `unclaimed` record that the
-   * student claims at registration. A known IIN with another name or phone is refused (A4).
-   */
-  private async findOrCreateStudent(
-    userId: string,
-    input: CreateAwardInput,
-    db: DbClient,
-  ): Promise<string> {
-    const iinHash = this.crypto.hash('iin', input.iin);
-    const phoneHash = this.crypto.hash('phone', input.phone);
-
-    const existing = await this.students.findByIinHash(iinHash, db);
-    if (existing !== null) {
-      const sameParticipant =
-        existing.phoneHash === phoneHash &&
-        normalizeName(existing.fullName) === normalizeName(input.fullName);
-      if (!sameParticipant) {
-        throw participantDataMismatch();
-      }
-      return existing.id;
-    }
-
-    const created = await this.students.createUnclaimed(
-      {
-        iinHash,
-        iinEncrypted: this.crypto.encrypt(input.iin),
-        phoneHash,
-        phoneEncrypted: this.crypto.encrypt(input.phone),
-        fullName: input.fullName,
-      },
-      db,
-    );
-    await this.audit.record(
-      {
-        actorId: userId,
-        entity: 'student',
-        entityId: created.id,
-        action: 'create',
-        after: { status: 'unclaimed' },
-      },
-      db,
-    );
-    return created.id;
   }
 }
 

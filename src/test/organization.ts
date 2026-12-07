@@ -35,5 +35,6 @@ export function makeOrgUser(status: 'pending' | 'verified' | 'rejected' | 'suspe
     locale: 'ru',
     studentId: null,
     organization: { id: 'o1', name: 'Школа № 1', status },
+    fullName: null,
   };
 }

@@ -3,10 +3,13 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as awardsApi from '../../api/awards';
 import { ApiError } from '../../api/http';
+import { kk } from '../../i18n/kk';
 import { useAwardsStore } from '../../stores/awardsStore';
+import { useLanguageStore } from '../../stores/languageStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { routes } from '../../router';
 import { makeAward } from '../../test/awards';
+import type { MeResponse } from '../../types/api';
 
 vi.mock('../../api/auth', () => ({
   login: vi.fn(),
@@ -29,17 +32,28 @@ vi.mock('../../api/shareLinks', () => ({
   getVerification: vi.fn(),
 }));
 
-function renderProfile(state?: unknown): void {
+const STUDENT_NAME = 'Сейтқали Аружан';
+
+function renderProfile(state?: unknown): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: [{ pathname: '/me', state }] });
   render(<RouterProvider router={router} />);
+  return router;
+}
+
+function signInStudent(fullName: string | null): void {
+  useSessionStore.setState({
+    user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName },
+  });
 }
 
 describe('ProfilePage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    localStorage.clear();
+    useLanguageStore.getState().setLanguage('ru');
     useAwardsStore.setState({ awards: null, loading: false, error: null });
     useSessionStore.setState({
-      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null },
+      user: { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null },
       checked: true,
       loading: false,
       error: null,
@@ -133,6 +147,83 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByText('Пока наград нет')).toBeInTheDocument();
     expect(screen.queryByText(/согласие родителя/)).not.toBeInTheDocument();
+  });
+
+  describe('student name (FR-12)', () => {
+    it('shows the name from the session under the title while the awards load', () => {
+      signInStudent(STUDENT_NAME);
+      vi.mocked(awardsApi.getMyAwards).mockReturnValue(new Promise(() => undefined));
+      renderProfile();
+
+      const title = screen.getByRole('heading', { level: 1, name: 'Мои награды' });
+      expect(title.parentElement).toHaveTextContent(STUDENT_NAME);
+      expect(screen.getByText(STUDENT_NAME)).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
+    });
+
+    it('keeps the name next to the loaded awards', async () => {
+      signInStudent(STUDENT_NAME);
+      vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [makeAward()] });
+      renderProfile();
+
+      expect(await screen.findByRole('list', { name: 'Список наград' })).toBeInTheDocument();
+      expect(screen.getByText(STUDENT_NAME)).toBeInTheDocument();
+    });
+
+    it('shows no name line when the session has none, and the page works as before', async () => {
+      signInStudent(null);
+      vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [makeAward()] });
+      renderProfile();
+
+      const title = screen.getByRole('heading', { level: 1, name: 'Мои награды' });
+      expect(title.parentElement?.querySelector('p')).toBeNull();
+      expect(await screen.findByRole('list', { name: 'Список наград' })).toBeInTheDocument();
+    });
+
+    it('works with an old session that has no fullName field at all', async () => {
+      const oldSession: unknown = {
+        userId: 'u1',
+        role: 'student',
+        locale: 'ru',
+        studentId: 's1',
+        organization: null,
+      };
+      useSessionStore.setState({ user: oldSession as MeResponse });
+      vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [] });
+      renderProfile();
+
+      expect(await screen.findByText('Пока наград нет')).toBeInTheDocument();
+      const title = screen.getByRole('heading', { level: 1, name: 'Мои награды' });
+      expect(title.parentElement?.querySelector('p')).toBeNull();
+    });
+
+    it('never puts the name into router state or localStorage', async () => {
+      signInStudent(STUDENT_NAME);
+      vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [makeAward()] });
+      const router = renderProfile();
+      await screen.findByRole('list', { name: 'Список наград' });
+      fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+
+      expect(JSON.stringify(router.state.location.state ?? null)).not.toContain(STUDENT_NAME);
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i) ?? '';
+        expect(key).not.toContain(STUDENT_NAME);
+        expect(localStorage.getItem(key) ?? '').not.toContain(STUDENT_NAME);
+      }
+    });
+
+    it('keeps the page and the name after switching to Kazakh', async () => {
+      signInStudent(STUDENT_NAME);
+      vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [makeAward()] });
+      renderProfile();
+      await screen.findByRole('list', { name: 'Список наград' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+
+      expect(screen.getByRole('heading', { level: 1, name: kk.awards.title })).toBeInTheDocument();
+      expect(screen.getByText(STUDENT_NAME)).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: kk.awards.listLabel })).toBeInTheDocument();
+    });
   });
 
   it('shows no guardian notice without router state', async () => {

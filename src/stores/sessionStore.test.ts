@@ -16,6 +16,7 @@ const me: MeResponse = {
   locale: 'ru',
   studentId: 's1',
   organization: null,
+  fullName: 'Сейтқали Аружан',
 };
 
 describe('sessionStore', () => {
@@ -29,6 +30,7 @@ describe('sessionStore', () => {
     await useSessionStore.getState().loadMe();
 
     expect(useSessionStore.getState()).toMatchObject({ user: me, checked: true, loading: false });
+    expect(useSessionStore.getState().user?.fullName).toBe('Сейтқали Аружан');
   });
 
   it('loadMe treats 401 as signed out without an error', async () => {

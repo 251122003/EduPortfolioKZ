@@ -52,6 +52,7 @@ export class LoginService implements OnModuleInit {
       locale: profile.locale,
       studentId: profile.student?.id ?? null,
       organization: profile.organization,
+      fullName: profile.student?.fullName ?? null,
     };
   }
 

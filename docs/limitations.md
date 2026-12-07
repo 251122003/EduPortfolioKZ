@@ -42,7 +42,7 @@ Status on 2026-12-08, based on the code in this repository rather than on the pl
 ### Functional gaps
 - **Change requests are not implemented** (UC-4, FR-6). Changing an IIN, revoking an award or merging records needs an Admin-approved change request. The `change_requests` table exists, but there is no API and no UI.
 - **AI review uses a mock model** (UC-5). The worker runs the rule checks and saves flags, but `LLM_PROVIDER` has only `mock` (a fixed low score), so flags come from the rules alone. No real LLM is called.
-- **AI flags and failed jobs have no Admin screen** (UC-5 steps 4–5). `GET /admin/ai-flags` and `PATCH /admin/ai-flags/:id` are not implemented; flags and `failed` jobs are visible only in the database.
+- **Failed AI jobs have no Admin screen** (FR-24). The Admin reviews AI flags on `/admin` (UC-5 step 4), but `ai_jobs` rows with status `failed` are visible only in the database. After a confirmed flag, the follow-up action on the award (UC-5 step 5: change request or revocation) is not available, because change requests are not implemented.
 - **The AI worker runs inside the API process** (NFR-9 asks for a separate one). It cannot be scaled on its own, and a heavy LLM call would share the API's resources.
 - **A job left in `running` is never taken again.** If the process stops while a job is being processed (a deploy, a crash, a Render restart), that job stays `running`. There is no timeout that returns it to the queue.
 - **The old queue is processed at the first start.** Every `ai_jobs` row queued before the worker existed (on Render, and locally the jobs the e2e tests left in the development database) is processed when the worker starts, 20 per tick. The first run can create flags for old test awards.
@@ -51,7 +51,7 @@ Status on 2026-12-08, based on the code in this repository rather than on the pl
 - **Award status transitions are checked only by the service.** The `award_status` enum limits the values to `active`, `corrected` and `revoked`, but the database itself would accept any transition, for example `revoked` back to `active`.
 - **A user with audit entries cannot be deleted.** `audit_log.actor_id` is `ON DELETE SET NULL`, which is an UPDATE of the audit rows, and the append-only trigger rejects it. There is no account deletion in the app yet, so this matters only for manual database work.
 - **Events cannot be edited or deleted** (only `POST` and `GET /api/events`). An award edit changes only the place, document number and event title. A new title moves the award to a new event and leaves the old event in place.
-- **Admin screens:** the organization list has no pagination, and the action buttons have no confirmation dialog.
+- **Admin screens:** the organization list and the AI flag list have no pagination, and the action buttons have no confirmation dialog.
 - **Only one staff account per organization.**
 - **Re-running the seed does not reset "Demo Pending School" to `pending`.**
 
@@ -91,8 +91,8 @@ Status: **Done**, **Partial** or **Not done**. Backend unit tests (`*.spec.ts`) 
 | FR-20 | Whole UI in `kk` and `ru` with a switch | Done | `kk.test.ts`, `src/i18n/index.test.ts`, `LanguageSwitcher.test.tsx` |
 | FR-21 | Queue an AI job on create or edit | Done | `organization-awards.repository.spec.ts`, `organization-awards.e2e-spec.ts`, `organization-award-edit.e2e-spec.ts`, `ai-review.e2e-spec.ts` |
 | FR-22 | No IIN, phone or name sent to the model | Done (mock LLM) | `ai-review.payload.spec.ts`, `ai-review.repository.spec.ts`, `ai-review.service.spec.ts` |
-| FR-23 | AI only creates flags | Done | `ai-review.service.spec.ts`, `ai-review.repository.spec.ts`, `ai-review.e2e-spec.ts` |
-| FR-24 | 3 retries with backoff, then `failed` | Partial: retries and `failed` work; not visible to the Admin (no screen) | `ai-review.service.spec.ts` |
+| FR-23 | AI only creates flags | Done | `ai-review.service.spec.ts`, `ai-review.repository.spec.ts`, `ai-review.e2e-spec.ts`, `admin-ai-flags.service.spec.ts`, `admin-ai-flags.e2e-spec.ts` (a reviewed flag leaves the award unchanged), `AdminAiFlagsContainer.test.tsx` |
+| FR-24 | 3 retries with backoff, then `failed` | Partial: retries and `failed` work; `failed` jobs are not visible to the Admin (no screen) | `ai-review.service.spec.ts` |
 | FR-25 | Login: student by phone, staff by email | Done | `login.service.spec.ts`, `auth-login.e2e-spec.ts`, `LoginPage.test.tsx` |
 
 ### Non-functional requirements

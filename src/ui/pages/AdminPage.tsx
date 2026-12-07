@@ -1,9 +1,13 @@
 import type { ReactElement } from 'react';
 import { useT } from '../../i18n';
 import { PageTitle } from '../components/PageTitle';
+import { AdminAiFlagsContainer } from '../containers/AdminAiFlagsContainer';
 import { AdminOrganizationsContainer } from '../containers/AdminOrganizationsContainer';
 
-/** Admin area (FR-2, BE-09, BE-22): verify, reject, suspend and reinstate organizations. Opened only by the admin role (RequireRole in router.tsx). */
+/**
+ * Admin area: verify, reject, suspend and reinstate organizations (FR-2, BE-09, BE-22),
+ * then review AI flags (UC-5 step 4, FE-24). Opened only by the admin role (RequireRole in router.tsx).
+ */
 export function AdminPage(): ReactElement {
   const t = useT();
   return (
@@ -13,6 +17,7 @@ export function AdminPage(): ReactElement {
         <p className="text-ink/70">{t.admin.subtitle}</p>
       </div>
       <AdminOrganizationsContainer />
+      <AdminAiFlagsContainer />
     </div>
   );
 }

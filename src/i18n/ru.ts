@@ -354,6 +354,41 @@ export const ru = {
       reinstate: (name: string): string => `Организация «${name}» снова подтверждена и может выдавать награды`,
     },
     notFound: 'Организация не найдена. Список обновлён',
+    // UC-5 step 4 (FE-24): AI flags on suspicious awards.
+    aiFlags: {
+      title: 'AI-флаги',
+      intro:
+        'Фоновая проверка отметила эти награды как подозрительные. Подтвердите или отклоните флаг. Статус награды при этом не меняется.',
+      listLabel: 'Список AI-флагов',
+      empty: 'Флагов нет',
+      score: (score: string): string => `Оценка риска: ${score}`,
+      reasonsLabel: 'Причины',
+      model: (model: string): string => `Модель: ${model}`,
+      rulesOnly: 'Только проверки по правилам',
+      createdAt: (date: string): string => `Флаг от ${date}`,
+      statusLabel: 'Статус флага',
+      status: {
+        open: 'Открыт',
+        confirmed: 'Подтверждён',
+        dismissed: 'Отклонён',
+      },
+      reasons: {
+        FUTURE_EVENT_DATE: 'Дата события ещё не наступила',
+        DUPLICATE_DOCUMENT_NUMBER: 'Такой номер документа уже есть у другой организации',
+        MANY_AWARDS_FOR_EVENT: 'Необычно много наград за одно событие',
+        LLM_ASSESSMENT: 'Модель считает награду неправдоподобной',
+      },
+      awardStatus: 'Статус награды',
+      actions: {
+        confirmed: 'Подтвердить',
+        dismissed: 'Отклонить',
+      },
+      done: {
+        confirmed: (documentNumber: string): string => `Флаг по документу № ${documentNumber} подтверждён`,
+        dismissed: (documentNumber: string): string => `Флаг по документу № ${documentNumber} отклонён`,
+      },
+      notFound: 'Флаг не найден. Список обновлён',
+    },
   },
   // Keys match the `code` sent by the server exactly (auth.errors.ts, ZodValidationPipe,
   // AllExceptionsFilter) and by the API client (NETWORK_ERROR, UNKNOWN).
@@ -384,6 +419,7 @@ export const ru = {
       'Одной из выбранных наград поделиться нельзя: она отозвана или недоступна. Обновите страницу и выберите награды снова',
     SHARE_LINK_GONE: 'Ссылка больше не действует',
     GUARDIAN_CONSENT_REQUIRED: 'Чтобы делиться наградами, нужно согласие родителя или опекуна',
+    AI_FLAG_STATUS_CONFLICT: 'Этот флаг уже рассмотрен. Список обновлён',
   },
 } as const;
 

@@ -353,6 +353,40 @@ export const kk: Messages = {
       reinstate: (name: string): string => `«${name}» ұйымы қайта расталды және марапат бере алады`,
     },
     notFound: 'Ұйым табылмады. Тізім жаңартылды',
+    aiFlags: {
+      title: 'AI-белгілер',
+      intro:
+        'Фондық тексеру бұл марапаттарды күдікті деп белгіледі. Белгіні растаңыз немесе қабылдамаңыз. Марапаттың мәртебесі өзгермейді.',
+      listLabel: 'AI-белгілер тізімі',
+      empty: 'Белгілер жоқ',
+      score: (score: string): string => `Тәуекел бағасы: ${score}`,
+      reasonsLabel: 'Себептер',
+      model: (model: string): string => `Модель: ${model}`,
+      rulesOnly: 'Тек ережелер бойынша тексеру',
+      createdAt: (date: string): string => `Белгі күні: ${date}`,
+      statusLabel: 'Белгі мәртебесі',
+      status: {
+        open: 'Ашық',
+        confirmed: 'Расталған',
+        dismissed: 'Қабылданбаған',
+      },
+      reasons: {
+        FUTURE_EVENT_DATE: 'Іс-шара күні әлі келген жоқ',
+        DUPLICATE_DOCUMENT_NUMBER: 'Мұндай құжат нөмірі басқа ұйымда бар',
+        MANY_AWARDS_FOR_EVENT: 'Бір іс-шараға тым көп марапат берілген',
+        LLM_ASSESSMENT: 'Модель марапатты шындыққа жанаспайды деп бағалады',
+      },
+      awardStatus: 'Марапат мәртебесі',
+      actions: {
+        confirmed: 'Растау',
+        dismissed: 'Қабылдамау',
+      },
+      done: {
+        confirmed: (documentNumber: string): string => `№ ${documentNumber} құжаты бойынша белгі расталды`,
+        dismissed: (documentNumber: string): string => `№ ${documentNumber} құжаты бойынша белгі қабылданбады`,
+      },
+      notFound: 'Белгі табылмады. Тізім жаңартылды',
+    },
   },
   errors: {
     BAD_REQUEST: 'Сұраныс дұрыс емес. Бетті жаңартып, қайта көріңіз',
@@ -381,5 +415,6 @@ export const kk: Messages = {
       'Таңдалған марапаттардың біреуімен бөлісуге болмайды: ол кері қайтарылған немесе қолжетімсіз. Бетті жаңартып, марапаттарды қайта таңдаңыз',
     SHARE_LINK_GONE: 'Сілтеме енді жарамсыз',
     GUARDIAN_CONSENT_REQUIRED: 'Марапаттармен бөлісу үшін ата-ананың немесе қамқоршының келісімі қажет',
+    AI_FLAG_STATUS_CONFLICT: 'Бұл белгі бұрын қаралған. Тізім жаңартылды',
   },
 };

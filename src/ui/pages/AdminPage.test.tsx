@@ -35,6 +35,12 @@ vi.mock('../../api/admin', () => ({
   updateOrganizationStatus: vi.fn(),
 }));
 
+// The AI flag block is tested in AdminAiFlagsContainer.test.tsx; here it only needs an empty list.
+vi.mock('../../api/adminAiFlags', () => ({
+  getAdminAiFlags: () => Promise.resolve({ flags: [] }),
+  updateAiFlagStatus: vi.fn(),
+}));
+
 const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null };
 
 const pending = makeAdminOrg({ id: 'o1', name: 'Demo Pending School', createdAt: '2026-12-04T10:00:00.000Z' });
@@ -98,7 +104,13 @@ describe('AdminPage', () => {
     renderAt();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Организации' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
+    // Organizations and AI flags (FE-24) load at the same time.
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(2);
+    for (const status of statuses) {
+      expect(status).toHaveTextContent('Загрузка…');
+    }
+    expect(screen.getByRole('heading', { level: 2, name: 'AI-флаги' })).toBeInTheDocument();
   });
 
   it('shows the summary of all four statuses and the list with date and status', async () => {

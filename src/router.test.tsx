@@ -22,6 +22,13 @@ vi.mock('./api/awards', () => ({
   getMyAwards: () => Promise.resolve({ awards: [] }),
 }));
 
+vi.mock('./api/shareLinks', () => ({
+  createShareLink: () => new Promise(() => undefined),
+  listShareLinks: () => new Promise(() => undefined),
+  revokeShareLink: () => new Promise(() => undefined),
+  getVerification: () => new Promise(() => undefined),
+}));
+
 function renderAt(path: string): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);

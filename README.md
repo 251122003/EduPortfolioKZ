@@ -1,5 +1,7 @@
 # EduPortfolio KZ
 
+[![CI](https://github.com/251122003/EduPortfolioKZ/actions/workflows/ci.yml/badge.svg)](https://github.com/251122003/EduPortfolioKZ/actions/workflows/ci.yml)
+
 A registry of diplomas and certificates from olympiads and competitions in Kazakhstan. Verified organizations enter awards into a closed database, and students get a profile where their awards appear automatically. Universities check that an award is authentic through a QR code or a share link. Course project for PED 741.
 
 **Live demo:** https://eduportfolio-kz.onrender.com (demo only: SMS codes are not sent, see [limitations](docs/limitations.md)).
@@ -128,13 +130,17 @@ The seed also creates "Demo Pending School" (pending, no login) for the admin de
 | What | Where | Command |
 |---|---|---|
 | Frontend lint, types, unit tests | root | `npm run lint`, `npm run typecheck`, `npm test` (`npm run test:cov` fails below 80%) |
-| Backend lint, types, unit tests | `backend/` | `npm run lint`, `npm run typecheck`, `npm test` |
+| Backend lint, types, unit tests | `backend/` | `npm run lint`, `npm run typecheck`, `npm test` (`npm run test:cov` fails below 80%) |
 | Backend e2e (HTTP + real DB) | `backend/` | `npm run test:e2e` |
 | Browser test (Playwright, UC-2) | root | `npx playwright install chromium` (once), then `npm run test:e2e:web` |
 
 - Backend e2e and Playwright use the database from `backend/.env`. **Run them only against a local development database**, never against Render. They add awards and audit rows, and the database does not allow deleting those.
 - Playwright needs migrations and the seed. It reuses a running backend (3000) and frontend (5173), or starts them itself.
 - Reports go to `playwright-report/` and `test-results/`. Both are git-ignored.
+
+### CI
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every pull request and on every push to `main`, with Node 24. It has three jobs. **frontend** runs lint, typecheck, unit tests with coverage and the build. **backend** runs `prisma generate`, lint, typecheck and unit tests with coverage. **backend-e2e** applies the migrations and the seed to a fresh PostgreSQL 18, then runs `npm run test:e2e`. The coverage runs fail below 80% in both apps. The e2e keys (`JWT_SECRET`, `IIN_HMAC_KEY`, `IIN_ENCRYPTION_KEY`) are generated for each run and never stored in the repository. Playwright does not run in CI.
 
 ## Documentation
 

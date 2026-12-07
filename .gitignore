@@ -28,3 +28,6 @@ test-results/
 *.sln
 *.sw?
 babel.json
+
+# Local Claude Code settings
+.claude/

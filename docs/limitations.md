@@ -23,8 +23,7 @@ Status on 2026-12-07, based on the code in this repository rather than on the pl
 - **SMS is a mock.** No SMS is sent, and OTP codes are written to the server log. On Render this is enabled on purpose with `SMS_MOCK_ALLOWED_IN_PRODUCTION=true`, so anyone with log access can see the codes. A real SMS provider is not integrated.
 - **The free Render database expires around 24 December 2026.** There are no backups and no tested restore (NFR-8 not met), and uptime is not monitored.
 - **Rate-limit counters live in the memory of one server instance.** They reset on restart, and running several instances would need a shared store such as Redis.
-- **There is no CI** (no `.github/workflows`), so lint, type-check and tests run only locally. The frontend test run fails below 80% coverage; the backend has no coverage threshold.
-- **Tests write to the development database.** Backend e2e tests and the Playwright test use `DATABASE_URL` from `backend/.env`. Their cleanup cannot remove awards or audit rows (the triggers block it), so test data accumulates. There is no separate test database.
+- **Locally, tests write to the development database.** Backend e2e tests and the Playwright test use `DATABASE_URL` from `backend/.env` (CI runs the backend e2e tests against a fresh database). Their cleanup cannot remove awards or audit rows (the triggers block it), so test data accumulates. There is no separate test database.
 - **No load test has been run** (NFR-1: p95 under 1.5 s with 50 users is not measured).
 - **Data is hosted on Render, outside Kazakhstan**, so the data-residency part of NFR-6 is not met.
 - **No security headers.** There is no helmet, CSP or HSTS, and HTTPS is provided by Render rather than enforced by the app.
@@ -95,8 +94,8 @@ Status: **Done**, **Partial** or **Not done**. Backend unit tests (`*.spec.ts`) 
 |---|---|---|---|
 | NFR-1 | Performance: p95 under 1.5 s with 50 users | Not done (not measured) | none |
 | NFR-2 | Usable from a 360 px screen | Partial | manual check only |
-| NFR-3 | Strict TypeScript, Zod at the boundary | Done | `npm run typecheck`, `npm run lint`, `zod-validation.pipe.spec.ts` (run locally, no CI) |
-| NFR-4 | At least 80% coverage | Partial: the frontend run fails below 80%, the backend has no threshold | `npm run test:cov` |
+| NFR-3 | Strict TypeScript, Zod at the boundary | Done | `npm run typecheck`, `npm run lint`, `zod-validation.pipe.spec.ts`, CI (`.github/workflows/ci.yml`) |
+| NFR-4 | At least 80% coverage | Done: both apps fail below 80% (`vite.config.ts`, `backend/vitest.config.ts`; backend unit tests only), enforced in CI | `npm run test:cov`, CI (`.github/workflows/ci.yml`) |
 | NFR-5 | HTTPS, argon2, encrypted IIN and phone, httpOnly cookie | Done (HTTPS by Render) | `identity-crypto.spec.ts`, `session-cookie.spec.ts`, `login.service.spec.ts` |
 | NFR-6 | Personal data law: consent, guardian, data residency | Partial: consent stored; data hosted outside Kazakhstan | `registration.service.spec.ts`, `auth-registration.e2e-spec.ts` |
 | NFR-7 | OTP and per-IP rate limits | Done | `rate-limit.spec.ts`, `rate-limit.e2e-spec.ts`, `otp.service.spec.ts` |

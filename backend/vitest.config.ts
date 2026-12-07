@@ -8,5 +8,13 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      // Generated Prisma Client and the bootstrap file are not unit-tested.
+      exclude: ['src/**/*.spec.ts', 'src/generated/**', 'src/main.ts'],
+      // claude.md: coverage stays at 80% or above; the run fails below that.
+      thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
+    },
   },
 });

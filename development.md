@@ -31,9 +31,9 @@ Recommended editor extensions:
 | Auth | JWT (HS256) in an `httpOnly` `SameSite=Strict` cookie, argon2 password hashes | same |
 | SMS | SMS sender chosen by `SMS_PROVIDER`; only `mock` exists (codes go to the server console) | a real SMS provider |
 | AI worker | none yet | Separate Node process reading the `ai_jobs` table (jobs are already queued) |
-| Tests | Vitest in both apps (Testing Library and jsdom in the frontend, supertest e2e in the backend); the frontend run fails below 80% coverage (`vite.config.ts`), the backend has no coverage threshold yet; one browser e2e test with Playwright (Chromium) in `e2e/`, run by `npm run test:e2e:web` against local servers and seed data | 80% threshold in both apps |
+| Tests | Vitest in both apps (Testing Library and jsdom in the frontend, supertest e2e in the backend); both apps fail below 80% coverage (`vite.config.ts`, `backend/vitest.config.ts`); one browser e2e test with Playwright (Chromium) in `e2e/`, run by `npm run test:e2e:web` against local servers and seed data | 80% threshold in both apps |
 | Lint | ESLint in the frontend, oxlint (`--type-aware`) in the backend | same |
-| CI | none yet (no `.github/workflows`) | GitHub Actions: lint, type-check, test |
+| CI | GitHub Actions (`.github/workflows/ci.yml`): lint, type-check, tests with coverage and build for the frontend; lint, type-check and unit tests with coverage for the backend; backend e2e against PostgreSQL 18 | same |
 | Deployment | Docker image on Render, one origin for API and frontend ([docs/deployment.md](docs/deployment.md)) | same |
 
 ## 3. Repository structure

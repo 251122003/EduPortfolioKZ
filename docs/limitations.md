@@ -1,6 +1,6 @@
 # Security, limitations and requirement coverage
 
-Status on 2026-12-07, based on the code in this repository rather than on the plan. Requirement IDs refer to [specifications.md](specifications.md).
+Status on 2026-12-08, based on the code in this repository rather than on the plan. Requirement IDs refer to [specifications.md](specifications.md).
 
 ## Security: what is done
 
@@ -41,8 +41,12 @@ Status on 2026-12-07, based on the code in this repository rather than on the pl
 
 ### Functional gaps
 - **Change requests are not implemented** (UC-4, FR-6). Changing an IIN, revoking an award or merging records needs an Admin-approved change request. The `change_requests` table exists, but there is no API and no UI.
-- **AI review is not implemented** (UC-5, FR-22–FR-24). New and edited awards add a row to `ai_jobs` (FR-21), but no worker processes it. There are no flags, retries or admin screen.
-- **No warning for a future event date** (UC-2 A5). The award is saved without a warning or a flag.
+- **AI review uses a mock model** (UC-5). The worker runs the rule checks and saves flags, but `LLM_PROVIDER` has only `mock` (a fixed low score), so flags come from the rules alone. No real LLM is called.
+- **AI flags and failed jobs have no Admin screen** (UC-5 steps 4–5). `GET /admin/ai-flags` and `PATCH /admin/ai-flags/:id` are not implemented; flags and `failed` jobs are visible only in the database.
+- **The AI worker runs inside the API process** (NFR-9 asks for a separate one). It cannot be scaled on its own, and a heavy LLM call would share the API's resources.
+- **A job left in `running` is never taken again.** If the process stops while a job is being processed (a deploy, a crash, a Render restart), that job stays `running`. There is no timeout that returns it to the queue.
+- **The old queue is processed at the first start.** Every `ai_jobs` row queued before the worker existed (on Render, and locally the jobs the e2e tests left in the development database) is processed when the worker starts, 20 per tick. The first run can create flags for old test awards.
+- **No warning for a future event date** (UC-2 A5). The award is saved without a warning; the AI worker flags it later (`FUTURE_EVENT_DATE`).
 - **Issuing awards at the same time can return 500.** If two awards go to the same new IIN at once, or an award is issued while that student completes `verify-otp`, both requests try to create the same unclaimed student. The second one fails on the unique `iin_hash` and returns 500 instead of retrying.
 - **Award status transitions are checked only by the service.** The `award_status` enum limits the values to `active`, `corrected` and `revoked`, but the database itself would accept any transition, for example `revoked` back to `active`.
 - **A user with audit entries cannot be deleted.** `audit_log.actor_id` is `ON DELETE SET NULL`, which is an UPDATE of the audit rows, and the append-only trigger rejects it. There is no account deletion in the app yet, so this matters only for manual database work.
@@ -85,10 +89,10 @@ Status: **Done**, **Partial** or **Not done**. Backend unit tests (`*.spec.ts`) 
 | FR-18 | Audit log on every change; append-only | Done (TRUNCATE trigger not tested) | `db-constraints.e2e-spec.ts` (UPDATE and DELETE rejected); audit rows checked in `organization-award-edit.e2e-spec.ts`, `admin-organizations.e2e-spec.ts`, `auth-registration.e2e-spec.ts`, `share-links.e2e-spec.ts` |
 | FR-19 | Awards are never deleted | Done (TRUNCATE trigger not tested; status transitions checked by the service only) | `db-constraints.e2e-spec.ts` (DELETE rejected), `organization-award-edit.e2e-spec.ts` |
 | FR-20 | Whole UI in `kk` and `ru` with a switch | Done | `kk.test.ts`, `src/i18n/index.test.ts`, `LanguageSwitcher.test.tsx` |
-| FR-21 | Queue an AI job on create or edit | Partial: the job is queued, but nothing processes it | `organization-awards.repository.spec.ts`, `organization-awards.e2e-spec.ts`, `organization-award-edit.e2e-spec.ts` |
-| FR-22 | No IIN, phone or name sent to the model | Not done (no worker) | none |
-| FR-23 | AI only creates flags | Not done | none |
-| FR-24 | 3 retries with backoff, then `failed` | Not done | none |
+| FR-21 | Queue an AI job on create or edit | Done | `organization-awards.repository.spec.ts`, `organization-awards.e2e-spec.ts`, `organization-award-edit.e2e-spec.ts`, `ai-review.e2e-spec.ts` |
+| FR-22 | No IIN, phone or name sent to the model | Done (mock LLM) | `ai-review.payload.spec.ts`, `ai-review.repository.spec.ts`, `ai-review.service.spec.ts` |
+| FR-23 | AI only creates flags | Done | `ai-review.service.spec.ts`, `ai-review.repository.spec.ts`, `ai-review.e2e-spec.ts` |
+| FR-24 | 3 retries with backoff, then `failed` | Partial: retries and `failed` work; not visible to the Admin (no screen) | `ai-review.service.spec.ts` |
 | FR-25 | Login: student by phone, staff by email | Done | `login.service.spec.ts`, `auth-login.e2e-spec.ts`, `LoginPage.test.tsx` |
 
 ### Non-functional requirements
@@ -103,7 +107,7 @@ Status: **Done**, **Partial** or **Not done**. Backend unit tests (`*.spec.ts`) 
 | NFR-6 | Personal data law: consent, guardian, data residency | Partial: consent stored; data hosted outside Kazakhstan | `registration.service.spec.ts`, `auth-registration.e2e-spec.ts` |
 | NFR-7 | OTP and per-IP rate limits | Done | `rate-limit.spec.ts`, `rate-limit.e2e-spec.ts`, `otp.service.spec.ts` |
 | NFR-8 | 99% uptime, daily backups, tested restore | Not done | none |
-| NFR-9 | Stateless API, indexed hashes, separate worker | Partial: rate-limit counters in memory, no worker | none |
+| NFR-9 | Stateless API, indexed hashes, separate worker | Partial: rate-limit counters in memory; the AI worker runs in the API process (jobs are taken with `SKIP LOCKED`, so several instances are safe) | `ai-review.repository.spec.ts` |
 | NFR-10 | All text through i18n | Done | `kk.test.ts` (typecheck of `kk` against `ru`) |
 | NFR-11 | ESM, Node 24, React 19, NestJS, Prisma 7 | Done | `package.json` files, `Dockerfile` |
 | NFR-12 | Rules enforced in the database (triggers, CHECK, UNIQUE) | Done | `db-constraints.e2e-spec.ts` (triggers, CHECK on BIN, UNIQUE document number per organization), `organization-awards.e2e-spec.ts` (409) |

@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
 import { AdminModule } from './admin/admin.module.js';
+import { AiReviewModule } from './ai-review/ai-review.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AwardsModule } from './awards/awards.module.js';
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter.js';
@@ -33,6 +34,7 @@ import { ShareLinksModule } from './share-links/share-links.module.js';
     AdminModule,
     OrganizationsModule,
     ShareLinksModule,
+    AiReviewModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

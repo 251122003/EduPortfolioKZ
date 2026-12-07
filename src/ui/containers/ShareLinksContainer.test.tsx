@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toDataURL } from 'qrcode';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,9 +49,20 @@ const revokedAward = makeAward({
   event: { title: 'Конкурс', subject: 'physics', date: '2025-02-01', level: 'school' },
 });
 
-function renderProfile(): void {
+function renderProfile(): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: ['/me'] });
   render(<RouterProvider router={router} />);
+  return router;
+}
+
+/** Every key and value of a storage, to search for a secret in it. */
+function storageText(storage: Storage): string {
+  const parts: string[] = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i) ?? '';
+    parts.push(key, storage.getItem(key) ?? '');
+  }
+  return parts.join('\n');
 }
 
 async function findForm(): Promise<HTMLElement> {
@@ -132,6 +143,45 @@ describe('ShareLinksContainer on /me', () => {
     fireEvent.click(within(result).getByRole('button', { name: 'Готово' }));
     expect(screen.queryByRole('region', { name: 'Ссылка создана' })).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue(URL_)).not.toBeInTheDocument();
+  });
+
+  it('keeps the url out of storage and stores and never shows it again after leaving /me', async () => {
+    vi.mocked(shareLinksApi.createShareLink).mockResolvedValue(created);
+    vi.mocked(shareLinksApi.listShareLinks)
+      .mockResolvedValueOnce({ links: [] })
+      .mockResolvedValue({ links: [makeShareLink({ id: 'l9' })] });
+    const router = renderProfile();
+    await findForm();
+
+    fireEvent.click(activeCheckbox());
+    fireEvent.click(screen.getByRole('button', { name: 'Создать ссылку' }));
+
+    const result = await screen.findByRole('region', { name: 'Ссылка создана' });
+    expect(within(result).getByLabelText('Ссылка')).toHaveValue(URL_);
+    await waitFor(() => expect(shareLinksApi.listShareLinks).toHaveBeenCalledTimes(2));
+    const kept = [
+      storageText(localStorage),
+      storageText(sessionStorage),
+      JSON.stringify(useShareLinksStore.getState()),
+      JSON.stringify(useAwardsStore.getState()),
+      JSON.stringify(useSessionStore.getState()),
+    ];
+    for (const text of kept) expect(text).not.toContain('secret-token');
+
+    // Leave without "Готово", then come back.
+    await act(async () => {
+      await router.navigate('/');
+    });
+    expect(screen.queryByRole('region', { name: 'Ссылка создана' })).not.toBeInTheDocument();
+    await act(async () => {
+      await router.navigate('/me');
+    });
+
+    const list = await screen.findByRole('list', { name: 'Мои ссылки' });
+    expect(within(list).getByRole('article', { name: 'Ссылка от 01.04.2025' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Ссылка создана' })).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(URL_)).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('secret-token');
   });
 
   it('copies the url and says so', async () => {

@@ -590,6 +590,43 @@ describe('OrganizationPage: edit an award', () => {
     expect(organizationApi.getOrganizationAwards).toHaveBeenCalledTimes(1);
   });
 
+  it('a new event title resets the award form to the newest event', async () => {
+    const newest = makeOrgEvent({ id: 'e9', title: 'Весенний турнир', date: '2025-04-20' });
+    const old = makeOrgEvent({ id: 'e1', title: 'Городская олимпиада', date: '2025-03-15' });
+    const moved = makeOrgEvent({ id: 'e2', title: 'Олимпиада 2', date: '2025-03-15' });
+    vi.mocked(organizationApi.getEvents)
+      .mockResolvedValueOnce({ events: [newest, old] })
+      .mockResolvedValueOnce({ events: [newest, moved, old] });
+    vi.mocked(organizationApi.updateAward).mockResolvedValue(
+      makeOrgAward({
+        id: 'a1',
+        status: 'corrected',
+        place: 1,
+        documentNumber: 'DOC-1',
+        event: { id: 'e2', title: 'Олимпиада 2', date: '2025-03-15' },
+      }),
+    );
+    renderOrg();
+
+    const issueForm = await screen.findByRole('form', { name: 'Выдать награду' });
+    fireEvent.change(within(issueForm).getByLabelText('Событие'), { target: { value: 'e1' } });
+    fireEvent.change(within(issueForm).getByLabelText('ИИН участника'), { target: { value: '080101500125' } });
+    expect(within(issueForm).getByLabelText('Событие')).toHaveValue('e1');
+    expect(within(issueForm).getByLabelText('ИИН участника')).toHaveValue('080101500125');
+
+    const form = await openEdit();
+    editField(form, 'Название события', 'Олимпиада 2');
+    save(form);
+
+    await waitFor(() => expect(organizationApi.getEvents).toHaveBeenCalledTimes(2));
+    const current = await screen.findByRole('form', { name: 'Выдать награду' });
+    const eventSelect = within(current).getByLabelText('Событие');
+    await waitFor(() => expect(within(eventSelect).getAllByRole('option')).toHaveLength(3));
+    expect(eventSelect).toHaveValue('e9');
+    expect(within(eventSelect).getByRole('option', { name: 'Олимпиада 2 (15.03.2025)' })).toBeInTheDocument();
+    expect(within(current).getByLabelText('ИИН участника')).toHaveValue('');
+  });
+
   it.each([
     ['Номер документа', '  ', 'Заполните это поле'],
     ['Место', '0', 'Место должно быть целым числом больше нуля'],

@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { DbClient } from '../prisma/transaction-runner.js';
 import { OrganizationAwardsRepository } from './organization-awards.repository.js';
 
 const newAward = {
@@ -16,9 +17,11 @@ describe('OrganizationAwardsRepository', () => {
   const prisma = {
     user: { findUnique: vi.fn() },
     event: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
-    award: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
+    award: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
     aiJob: { create: vi.fn() },
+    $queryRaw: vi.fn(),
   };
+  const db = prisma as unknown as DbClient;
   const repository = new OrganizationAwardsRepository(prisma as unknown as PrismaService);
 
   beforeEach(() => {
@@ -95,6 +98,74 @@ describe('OrganizationAwardsRepository', () => {
         orderBy: [{ eventDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
       }),
     );
+  });
+
+  describe('findAwardForUpdate', () => {
+    it('locks the row with FOR UPDATE before reading it', async () => {
+      prisma.$queryRaw.mockResolvedValue([{ id: 'award-1' }]);
+      prisma.award.findUnique.mockResolvedValue({ id: 'award-1' });
+      await expect(repository.findAwardForUpdate('award-1', db)).resolves.toEqual({
+        id: 'award-1',
+      });
+      const [sql] = prisma.$queryRaw.mock.calls[0] as [TemplateStringsArray];
+      expect(sql.join('?')).toContain('FOR UPDATE');
+      const [args] = prisma.award.findUnique.mock.calls[0] as [
+        { where: unknown; select: Record<string, unknown> },
+      ];
+      expect(args.where).toEqual({ id: 'award-1' });
+      expect(args.select).not.toHaveProperty('student');
+      expect(args.select).not.toHaveProperty('studentId');
+    });
+
+    it('returns null for an unknown id without a second read', async () => {
+      prisma.$queryRaw.mockResolvedValue([]);
+      await expect(repository.findAwardForUpdate('award-x', db)).resolves.toBeNull();
+      expect(prisma.award.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateAwardIf', () => {
+    it('sets corrected only while the award is active or corrected', async () => {
+      prisma.award.updateMany.mockResolvedValue({ count: 1 });
+      await expect(repository.updateAwardIf('award-1', { place: 2 }, db)).resolves.toBe('updated');
+      expect(prisma.award.updateMany).toHaveBeenCalledWith({
+        where: { id: 'award-1', status: { in: ['active', 'corrected'] } },
+        data: { place: 2, status: 'corrected' },
+      });
+    });
+
+    it('returns conflict when no row matched (the award was revoked)', async () => {
+      prisma.award.updateMany.mockResolvedValue({ count: 0 });
+      await expect(repository.updateAwardIf('award-1', { place: 2 }, db)).resolves.toBe('conflict');
+    });
+
+    it('returns duplicate when the unique index rejects the document number', async () => {
+      prisma.award.updateMany.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+      await expect(
+        repository.updateAwardIf('award-1', { documentNumber: 'DOC-2' }, db),
+      ).resolves.toBe('duplicate');
+    });
+
+    it('passes other database errors on', async () => {
+      const error = new Error('connection lost');
+      prisma.award.updateMany.mockRejectedValue(error);
+      await expect(repository.updateAwardIf('award-1', { place: 2 }, db)).rejects.toBe(error);
+    });
+  });
+
+  it('reads one award without IIN, phone or hashes', async () => {
+    prisma.award.findUnique.mockResolvedValue(null);
+    await expect(repository.findOrganizationAward('award-1')).resolves.toBeNull();
+    const [args] = prisma.award.findUnique.mock.calls[0] as [
+      { where: unknown; select: { student: unknown } },
+    ];
+    expect(args.where).toEqual({ id: 'award-1' });
+    expect(args.select.student).toEqual({ select: { fullName: true } });
   });
 
   it('queues an AI review job for the award', async () => {

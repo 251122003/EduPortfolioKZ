@@ -7,6 +7,7 @@ import type { Student } from '../generated/prisma/client.js';
 import type { DbClient, TransactionRunner } from '../prisma/transaction-runner.js';
 import type { CreateAwardInput } from './organization-awards.contracts.js';
 import type {
+  AwardForUpdateRow,
   OrganizationAwardRow,
   OrganizationAwardsRepository,
 } from './organization-awards.repository.js';
@@ -39,6 +40,25 @@ const awardRow: OrganizationAwardRow = {
     eventDate: new Date('2026-10-15'),
   },
 };
+
+function lockedAward(overrides: Partial<AwardForUpdateRow> = {}): AwardForUpdateRow {
+  return {
+    id: 'award-1',
+    organizationId: 'org-1',
+    eventId: 'event-1',
+    place: 1,
+    documentNumber: 'DOC-1',
+    status: 'active',
+    event: {
+      id: 'event-1',
+      title: 'Olympiad',
+      eventDate: new Date('2026-10-15'),
+      level: 'regional',
+      subject: 'mathematics',
+    },
+    ...overrides,
+  };
+}
 
 function existingStudent(overrides: Partial<Student> = {}): Student {
   return {
@@ -83,6 +103,9 @@ describe('OrganizationAwardsService', () => {
     createAward: vi.fn(),
     queueAiJob: vi.fn(),
     listAwards: vi.fn(),
+    findAwardForUpdate: vi.fn(),
+    updateAwardIf: vi.fn(),
+    findOrganizationAward: vi.fn(),
   };
   const students = { findByIinHash: vi.fn(), createUnclaimed: vi.fn() };
   const audit = { record: vi.fn() };
@@ -323,6 +346,188 @@ describe('OrganizationAwardsService', () => {
       expect(body).not.toContain(input.iin);
       expect(body).not.toContain(input.phone);
       expect(body).not.toContain('student-new');
+    });
+  });
+
+  describe('updateAward (UC-4 A1)', () => {
+    beforeEach(() => {
+      repository.findAwardForUpdate.mockResolvedValue(lockedAward());
+      repository.updateAwardIf.mockResolvedValue('updated');
+      repository.findOrganizationAward.mockResolvedValue({ ...awardRow, status: 'corrected' });
+    });
+
+    it('answers 403 ORGANIZATION_NOT_VERIFIED before opening a transaction', async () => {
+      repository.findOrganizationOfUser.mockResolvedValue({ id: 'org-1', status: 'suspended' });
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-1', { place: 2 })),
+      ).resolves.toEqual({ status: 403, code: 'ORGANIZATION_NOT_VERIFIED' });
+      expect(transactions.run).not.toHaveBeenCalled();
+    });
+
+    it('changes the place, sets corrected, writes the audit entry and queues an AI job', async () => {
+      const award = await service.updateAward('user-1', 'award-1', { place: 2 });
+
+      expect(award.status).toBe('corrected');
+      expect(repository.findAwardForUpdate).toHaveBeenCalledWith('award-1', db);
+      expect(repository.updateAwardIf).toHaveBeenCalledWith('award-1', { place: 2 }, db);
+      expect(audit.record).toHaveBeenCalledTimes(1);
+      expect(audit.record).toHaveBeenCalledWith(
+        {
+          actorId: 'user-1',
+          entity: 'award',
+          entityId: 'award-1',
+          action: 'update',
+          before: { place: 1, status: 'active' },
+          after: { place: 2, status: 'corrected' },
+        },
+        db,
+      );
+      expect(repository.queueAiJob).toHaveBeenCalledWith('award-1', db);
+    });
+
+    it('does not repeat the status in the audit entry for a corrected award', async () => {
+      repository.findAwardForUpdate.mockResolvedValue(lockedAward({ status: 'corrected' }));
+      await service.updateAward('user-1', 'award-1', { place: null });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ before: { place: 1 }, after: { place: null } }),
+        db,
+      );
+    });
+
+    it('changes the document number after checking it is free', async () => {
+      await service.updateAward('user-1', 'award-1', { documentNumber: 'DOC-2' });
+      expect(repository.documentNumberExists).toHaveBeenCalledWith('org-1', 'DOC-2', db);
+      expect(repository.updateAwardIf).toHaveBeenCalledWith(
+        'award-1',
+        { documentNumber: 'DOC-2' },
+        db,
+      );
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          before: { documentNumber: 'DOC-1', status: 'active' },
+          after: { documentNumber: 'DOC-2', status: 'corrected' },
+        }),
+        db,
+      );
+    });
+
+    it('moves the award to a new event with the new title and the same date, level, subject', async () => {
+      repository.createEvent.mockResolvedValue({
+        id: 'event-2',
+        title: 'Olympiad 2',
+        eventDate: new Date('2026-10-15'),
+        level: 'regional',
+        subject: 'mathematics',
+      });
+
+      await service.updateAward('user-1', 'award-1', { eventTitle: 'Olympiad 2' });
+
+      expect(repository.createEvent).toHaveBeenCalledWith(
+        {
+          organizationId: 'org-1',
+          title: 'Olympiad 2',
+          eventDate: new Date('2026-10-15'),
+          level: 'regional',
+          subject: 'mathematics',
+        },
+        db,
+      );
+      expect(repository.updateAwardIf).toHaveBeenCalledWith('award-1', { eventId: 'event-2' }, db);
+      expect(audit.record.mock.calls.map(([entry]) => entry)).toEqual([
+        {
+          actorId: 'user-1',
+          entity: 'event',
+          entityId: 'event-2',
+          action: 'create',
+          after: {
+            title: 'Olympiad 2',
+            date: '2026-10-15',
+            level: 'regional',
+            subject: 'mathematics',
+          },
+        },
+        {
+          actorId: 'user-1',
+          entity: 'award',
+          entityId: 'award-1',
+          action: 'update',
+          before: { eventId: 'event-1', eventTitle: 'Olympiad', status: 'active' },
+          after: { eventId: 'event-2', eventTitle: 'Olympiad 2', status: 'corrected' },
+        },
+      ]);
+    });
+
+    it('returns the award unchanged when every value is the same, without audit or AI job', async () => {
+      repository.findOrganizationAward.mockResolvedValue(awardRow);
+      const award = await service.updateAward('user-1', 'award-1', {
+        place: 1,
+        documentNumber: 'DOC-1',
+        eventTitle: 'Olympiad',
+      });
+      expect(award.status).toBe('active');
+      expect(repository.documentNumberExists).not.toHaveBeenCalled();
+      expect(repository.createEvent).not.toHaveBeenCalled();
+      expect(repository.updateAwardIf).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+      expect(repository.queueAiJob).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 NOT_FOUND for an unknown award', async () => {
+      repository.findAwardForUpdate.mockResolvedValue(null);
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-x', { place: 2 })),
+      ).resolves.toEqual({ status: 404, code: 'NOT_FOUND' });
+      expect(repository.updateAwardIf).not.toHaveBeenCalled();
+    });
+
+    it('answers 403 FORBIDDEN for an award of another organization (A2)', async () => {
+      repository.findAwardForUpdate.mockResolvedValue(lockedAward({ organizationId: 'org-2' }));
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-1', { place: 2 })),
+      ).resolves.toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect(repository.updateAwardIf).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 AWARD_REVOKED for a revoked award (A4), even with unchanged values', async () => {
+      repository.findAwardForUpdate.mockResolvedValue(lockedAward({ status: 'revoked' }));
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-1', { place: 1 })),
+      ).resolves.toEqual({ status: 409, code: 'AWARD_REVOKED' });
+      expect(repository.updateAwardIf).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 AWARD_EXISTS when the new document number is taken', async () => {
+      repository.documentNumberExists.mockResolvedValue(true);
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-1', { documentNumber: 'DOC-2' })),
+      ).resolves.toEqual({ status: 409, code: 'AWARD_EXISTS' });
+      expect(repository.updateAwardIf).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 AWARD_EXISTS when the unique index catches a race', async () => {
+      repository.updateAwardIf.mockResolvedValue('duplicate');
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-1', { documentNumber: 'DOC-2' })),
+      ).resolves.toEqual({ status: 409, code: 'AWARD_EXISTS' });
+      expect(audit.record).not.toHaveBeenCalled();
+      expect(repository.queueAiJob).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 AWARD_REVOKED when the conditional update matches no row', async () => {
+      repository.updateAwardIf.mockResolvedValue('conflict');
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-1', { place: 2 })),
+      ).resolves.toEqual({ status: 409, code: 'AWARD_REVOKED' });
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 if the award cannot be read back', async () => {
+      repository.findOrganizationAward.mockResolvedValue(null);
+      await expect(
+        errorCode(service.updateAward('user-1', 'award-1', { place: 2 })),
+      ).resolves.toEqual({ status: 404, code: 'NOT_FOUND' });
     });
   });
 });

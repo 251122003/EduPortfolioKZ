@@ -24,7 +24,23 @@ export function eventNotFound(): HttpException {
   });
 }
 
-// UC-2 A2.
+// PATCH /awards/:id with an unknown award id.
+export function awardNotFound(): HttpException {
+  return new NotFoundException({
+    code: 'NOT_FOUND',
+    message: 'Award not found',
+  });
+}
+
+// UC-4 A4: a revoked award cannot be edited (only an Admin restore changes it).
+export function awardRevoked(): HttpException {
+  return new ConflictException({
+    code: 'AWARD_REVOKED',
+    message: 'The award is revoked and cannot be edited',
+  });
+}
+
+// UC-2 A2, and UC-4 A1 when the new document number is taken.
 export function awardExists(): HttpException {
   return new ConflictException({
     code: 'AWARD_EXISTS',

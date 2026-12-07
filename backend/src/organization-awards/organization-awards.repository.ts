@@ -47,6 +47,27 @@ export interface NewAward {
   createdBy: string;
 }
 
+/** An award as PATCH /awards/:id reads it under a row lock: no student data at all. */
+export interface AwardForUpdateRow {
+  id: string;
+  organizationId: string;
+  eventId: string;
+  place: number | null;
+  documentNumber: string;
+  status: AwardStatus;
+  event: EventRow;
+}
+
+/** Fields PATCH /awards/:id may change; an absent key is left as it is. */
+export interface AwardChanges {
+  place?: number | null;
+  documentNumber?: string;
+  eventId?: string;
+}
+
+/** updated, or why not: the status is no longer editable, or the document number is taken. */
+export type AwardUpdateResult = 'updated' | 'conflict' | 'duplicate';
+
 const eventSelect = {
   id: true,
   title: true,
@@ -143,6 +164,60 @@ export class OrganizationAwardsRepository {
   /** FR-21: a review job for the AI worker. */
   async queueAiJob(awardId: string, db: DbClient = this.prisma): Promise<void> {
     await db.aiJob.create({ data: { awardId } });
+  }
+
+  /**
+   * Locks the award row until the transaction ends (SELECT ... FOR UPDATE), then reads it.
+   * A parallel edit or status change of the same award waits for this transaction.
+   * Returns null for an unknown id.
+   */
+  async findAwardForUpdate(id: string, db: DbClient): Promise<AwardForUpdateRow | null> {
+    const locked = await db.$queryRaw<{ id: string }[]>`
+      SELECT id FROM awards WHERE id = ${id}::uuid FOR UPDATE`;
+    if (locked.length === 0) {
+      return null;
+    }
+    return db.award.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        organizationId: true,
+        eventId: true,
+        place: true,
+        documentNumber: true,
+        status: true,
+        event: { select: eventSelect },
+      },
+    });
+  }
+
+  /**
+   * Applies the changes and sets `corrected`, only while the award is `active` or `corrected`,
+   * in one statement. `duplicate` when the UNIQUE (organization_id, document_number) index
+   * rejects the new number (a race the earlier check missed).
+   */
+  async updateAwardIf(id: string, changes: AwardChanges, db: DbClient): Promise<AwardUpdateResult> {
+    try {
+      const result = await db.award.updateMany({
+        where: { id, status: { in: ['active', 'corrected'] } },
+        data: { ...changes, status: 'corrected' },
+      });
+      return result.count > 0 ? 'updated' : 'conflict';
+    } catch (error: unknown) {
+      // The only unique index an update of these columns can break.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return 'duplicate';
+      }
+      throw error;
+    }
+  }
+
+  /** One award with the fields the organization may see. */
+  findOrganizationAward(
+    id: string,
+    db: DbClient = this.prisma,
+  ): Promise<OrganizationAwardRow | null> {
+    return db.award.findUnique({ where: { id }, select: awardSelect });
   }
 
   /** Awards of one organization, newest first. */

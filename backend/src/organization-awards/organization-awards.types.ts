@@ -44,7 +44,20 @@ export interface CreateAwardRequest {
 }
 
 /**
- * One award of the signed-in organization: 201 from POST /events/:id/awards, item of GET /awards.
+ * What the client sends to PATCH /awards/:id (UC-4 A1). At least one field; any other field is refused.
+ * IIN, phone, full name and type cannot be changed here.
+ */
+export interface UpdateAwardRequest {
+  /** Place taken (1, 2, 3, ...); null removes the place. */
+  place?: number | null | undefined;
+  documentNumber?: string | undefined;
+  /** Moves the award to a new event with this title; the other awards of the old event stay as they are. */
+  eventTitle?: string | undefined;
+}
+
+/**
+ * One award of the signed-in organization: 201 from POST /events/:id/awards, 200 from
+ * PATCH /awards/:id, item of GET /awards.
  * Never contains IIN, phone, the student id or encrypted fields.
  */
 export interface OrganizationAward {

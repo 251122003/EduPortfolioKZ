@@ -31,7 +31,7 @@ Recommended editor extensions:
 | Auth | JWT (HS256) in an `httpOnly` `SameSite=Strict` cookie, argon2 password hashes | same |
 | SMS | SMS sender chosen by `SMS_PROVIDER`; only `mock` exists (codes go to the server console) | a real SMS provider |
 | AI worker | none yet | Separate Node process reading the `ai_jobs` table (jobs are already queued) |
-| Tests | Vitest in both apps (Testing Library and jsdom in the frontend, supertest e2e in the backend); both apps fail below 80% coverage (`vite.config.ts`, `backend/vitest.config.ts`); one browser e2e test with Playwright (Chromium) in `e2e/`, run by `npm run test:e2e:web` against local servers and seed data | 80% threshold in both apps |
+| Tests | Vitest in both apps (Testing Library and jsdom in the frontend, supertest e2e in the backend); both apps fail below 80% coverage (`vite.config.ts`, `backend/vitest.config.ts`); two browser e2e tests with Playwright (Chromium) in `e2e/` (TR-08 award issue, TR-11 organization registration to award), run by `npm run test:e2e:web` against local servers and seed data | 80% threshold in both apps |
 | Lint | ESLint in the frontend, oxlint (`--type-aware`) in the backend | same |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): lint, type-check, tests with coverage and build for the frontend; lint, type-check and unit tests with coverage for the backend; backend e2e against PostgreSQL 18 | same |
 | Deployment | Docker image on Render, one origin for API and frontend ([docs/deployment.md](docs/deployment.md)) | same |
@@ -42,7 +42,7 @@ Recommended editor extensions:
 EduPortfolioKZ/
 ├── src/                    # frontend (React): api/, i18n/, routing/, stores/, types/, ui/, validation/
 ├── index.html, vite.config.ts, package.json   # frontend build and tests
-├── e2e/, playwright.config.ts                 # browser e2e test (Playwright)
+├── e2e/, playwright.config.ts                 # browser e2e tests (Playwright)
 ├── backend/
 │   ├── src/                # NestJS modules: auth/, awards/, organization-awards/, health/, common/, prisma/
 │   ├── test/               # e2e tests (vitest.config.e2e.ts)

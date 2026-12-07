@@ -21,9 +21,10 @@ import type {
 // is checked in rate-limit.e2e-spec.ts.
 const PASSWORD = 'Correct-Horse-1';
 
-function syntheticIin(): string {
+/** A synthetic IIN of someone born on `birth` (YYMMDD, 2000s): 2007 is an adult, 2010 a minor. */
+function syntheticIin(birth = '070101'): string {
   for (;;) {
-    const first11 = `0701015${randomInt(0, 10_000).toString().padStart(4, '0')}`;
+    const first11 = `${birth}5${randomInt(0, 10_000).toString().padStart(4, '0')}`;
     const check = iinCheckDigit(first11);
     if (check !== null) {
       return `${first11}${check}`;
@@ -117,8 +118,8 @@ describe('Share links and public verification (e2e)', () => {
   });
 
   /** A claimed student with a password, signed in by phone. */
-  async function createStudent(): Promise<TestStudent> {
-    const iin = syntheticIin();
+  async function createStudent(birth?: string): Promise<TestStudent> {
+    const iin = syntheticIin(birth);
     const phone = syntheticPhone();
     const user = await prisma.user.create({ data: { role: 'student', passwordHash } });
     const student = await prisma.student.create({
@@ -271,6 +272,27 @@ describe('Share links and public verification (e2e)', () => {
     await createLink(student.cookie, { awardIds: [own], expiresInDays: 366 }).expect(422);
 
     expect(await prisma.shareLink.count({ where: { studentId: student.id } })).toBe(0);
+  });
+
+  it('refuses a minor without guardian consent with 403 and creates nothing (FR-11)', async () => {
+    const student = await createStudent('100101');
+    const award = await createAward(student.id, 'MINOR');
+
+    const refused = await createLink(student.cookie, { awardIds: [award] }).expect(403);
+    expect(refused.body).toEqual({
+      error: {
+        code: 'GUARDIAN_CONSENT_REQUIRED',
+        message: 'Guardian consent is required to share awards',
+      },
+    });
+    expect(JSON.stringify(refused.body)).not.toContain(student.iin);
+    expect(await prisma.shareLink.count({ where: { studentId: student.id } })).toBe(0);
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/me/share-links')
+      .set('Cookie', student.cookie)
+      .expect(200);
+    expect(listed.body).toEqual({ links: [] });
   });
 
   it('revokes a link: the page answers 410 at once, a repeat is 204, a foreign link 404', async () => {

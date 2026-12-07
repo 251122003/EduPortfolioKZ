@@ -26,6 +26,16 @@ describe('ShareLinksRepository', () => {
     await expect(repository.findStudentIdByUserId('user-1')).resolves.toBeNull();
   });
 
+  it('reads only the consent time and the encrypted IIN for the guardian check', async () => {
+    const row = { guardianConsentAt: null, iinEncrypted: new Uint8Array([1]) };
+    prisma.student.findUnique.mockResolvedValue(row);
+    await expect(repository.findGuardianConsent('student-1')).resolves.toBe(row);
+    expect(prisma.student.findUnique).toHaveBeenCalledWith({
+      where: { id: 'student-1' },
+      select: { guardianConsentAt: true, iinEncrypted: true },
+    });
+  });
+
   it('accepts only own awards that are not revoked', async () => {
     prisma.award.findMany.mockResolvedValue([{ id: 'a' }]);
     await expect(repository.findShareableAwardIds('student-1', ['a', 'b'])).resolves.toEqual(['a']);

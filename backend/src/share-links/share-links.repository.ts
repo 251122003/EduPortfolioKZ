@@ -57,6 +57,16 @@ export class ShareLinksRepository {
     return student?.id ?? null;
   }
 
+  /** FR-11: what the guardian-consent check needs. The encrypted IIN never leaves the server. */
+  findGuardianConsent(
+    studentId: string,
+  ): Promise<{ guardianConsentAt: Date | null; iinEncrypted: Uint8Array } | null> {
+    return this.prisma.student.findUnique({
+      where: { id: studentId },
+      select: { guardianConsentAt: true, iinEncrypted: true },
+    });
+  }
+
   /** The ids among `awardIds` that belong to the student and are not revoked. */
   async findShareableAwardIds(
     studentId: string,

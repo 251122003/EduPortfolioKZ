@@ -134,9 +134,34 @@ The seed also creates "Demo Pending School" (pending, no login) for the admin de
 | Backend e2e (HTTP + real DB) | `backend/` | `npm run test:e2e` |
 | Browser test (Playwright, UC-2) | root | `npx playwright install chromium` (once), then `npm run test:e2e:web` |
 
-- Backend e2e and Playwright use the database from `backend/.env`. **Run them only against a local development database**, never against Render. They add awards and audit rows, and the database does not allow deleting those.
+- Backend e2e tests use `DATABASE_URL_TEST` from `backend/.env` when it is set, and `DATABASE_URL` otherwise. Playwright always uses `DATABASE_URL`, because it drives the running backend. **Run them only against a local database**, never against Render. They add awards and audit rows, and the database does not allow deleting those.
 - Playwright needs migrations and the seed. It reuses a running backend (3000) and frontend (5173), or starts them itself.
 - Reports go to `playwright-report/` and `test-results/`. Both are git-ignored.
+
+### Separate test database for backend e2e (recommended)
+
+This keeps test data out of your development database. Create the database once (the `eduportfolio` user may create databases; if yours may not, run `psql -U postgres -c "CREATE DATABASE eduportfolio_test OWNER eduportfolio;"` instead):
+
+```powershell
+createdb -h localhost -U eduportfolio eduportfolio_test
+```
+
+Apply the migrations and the seed in `backend/`. A variable set in the shell wins over `backend/.env`:
+
+```powershell
+$env:DATABASE_URL = "postgresql://eduportfolio:<db_password>@localhost:5432/eduportfolio_test?schema=public"
+npx prisma migrate deploy
+npx prisma db seed
+Remove-Item Env:DATABASE_URL
+```
+
+Then add this line to `backend/.env`:
+
+```
+DATABASE_URL_TEST="postgresql://eduportfolio:<db_password>@localhost:5432/eduportfolio_test?schema=public"
+```
+
+`npm run test:e2e` now uses `eduportfolio_test`. After a `git pull` with new migrations, run `npx prisma migrate deploy` for the test database again with the same commands. CI does not use `DATABASE_URL_TEST`; it creates a fresh database for each run.
 
 ### CI
 
@@ -148,6 +173,7 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on 
 - [docs/limitations.md](docs/limitations.md): security measures, known limitations, requirement coverage
 - [docs/database-schema.md](docs/database-schema.md): schema, ERD, design reasons
 - [docs/deployment.md](docs/deployment.md): deployment to Render
+- [docs/backup.md](docs/backup.md): local backup and restore with `pg_dump` and `pg_restore`
 - [docs/diagrams/](docs/diagrams/): UML diagrams
 - [development.md](development.md): structure, workflow, roadmap
 - [claude.md](claude.md): rules for AI coding assistants

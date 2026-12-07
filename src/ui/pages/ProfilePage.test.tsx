@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authApi from '../../api/auth';
 import * as awardsApi from '../../api/awards';
 import { ApiError } from '../../api/http';
 import { kk } from '../../i18n/kk';
@@ -9,7 +10,7 @@ import { useLanguageStore } from '../../stores/languageStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { routes } from '../../router';
 import { makeAward } from '../../test/awards';
-import type { MeResponse } from '../../types/api';
+import type { MeResponse, StudentAward } from '../../types/api';
 
 vi.mock('../../api/auth', () => ({
   login: vi.fn(),
@@ -224,6 +225,50 @@ describe('ProfilePage', () => {
       expect(screen.getByText(STUDENT_NAME)).toBeInTheDocument();
       expect(screen.getByRole('list', { name: kk.awards.listLabel })).toBeInTheDocument();
     });
+  });
+
+  it('never shows the awards of the previous student to the next one in the same tab', async () => {
+    vi.mocked(authApi.logout).mockResolvedValue(undefined);
+    vi.mocked(awardsApi.getMyAwards).mockResolvedValueOnce({
+      awards: [makeAward({ id: 'a-A', documentNumber: 'DOC-A' })],
+    });
+    const router = renderProfile();
+    expect(await screen.findByText('DOC-A')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    // Wait for the DOM too: the router state changes before React renders the home page.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Все дипломы и сертификаты студента в одном месте' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Мои награды' })).not.toBeInTheDocument();
+    expect(screen.queryByText('DOC-A')).not.toBeInTheDocument();
+
+    let resolve: (value: { awards: StudentAward[] }) => void = () => undefined;
+    vi.mocked(awardsApi.getMyAwards).mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    act(() => {
+      useSessionStore.setState({
+        user: { userId: 'u2', role: 'student', locale: 'ru', studentId: 's2', organization: null, fullName: null },
+      });
+    });
+    await act(async () => {
+      await router.navigate('/me');
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
+    expect(screen.queryByText('DOC-A')).not.toBeInTheDocument();
+    expect(awardsApi.getMyAwards).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolve({ awards: [makeAward({ id: 'a-B', documentNumber: 'DOC-B' })] });
+    });
+
+    expect(await screen.findByText('DOC-B')).toBeInTheDocument();
+    expect(screen.queryByText('DOC-A')).not.toBeInTheDocument();
   });
 
   it('shows no guardian notice without router state', async () => {

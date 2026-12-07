@@ -122,7 +122,9 @@ Above the limit the API answers 429 `{ "error": { "code": "TOO_MANY_REQUESTS", .
 ## Known limitations
 
 - Events cannot be edited or deleted: the API has only `POST /api/events` and `GET /api/events`.
-- The admin API only lists organizations (`GET /api/admin/organizations`, no pagination) and verifies a `pending` one (`PATCH /api/admin/organizations/:id`). Organization registration, rejection, suspension, change requests and AI flags are out of scope for now; the admin page `/admin` only lists organizations and verifies a `pending` one.
+- The admin API only lists organizations (`GET /api/admin/organizations`, no pagination) and verifies a `pending` one (`PATCH /api/admin/organizations/:id`). Rejection, suspension, change requests and AI flags are out of scope for now; the admin page `/admin` only lists organizations and verifies a `pending` one.
+- Organization registration exists only in the API (`POST /api/organizations`); the frontend has no registration page for organizations yet. The staff email is not confirmed, and only one staff account is created per organization.
+- `POST /api/organizations` answers 409 `ORGANIZATION_BIN_EXISTS` or `LOGIN_EXISTS`, so a caller can learn whether a BIN or an email is already registered (an accepted trade-off for clear errors; limited by the strict rate limit).
 - The seed does not reset the demo organization "Demo Pending School" to `pending` after an admin has verified it; to repeat the demo, verify another `pending` organization.
 - Rate limit counters are kept in the memory of one server instance: they reset on restart, and several instances would need a shared store.
 - `npm audit` reports vulnerabilities in dependencies. On 2026-12-07: frontend 11 (9 moderate, 1 high, 1 critical; mostly the ESLint / typescript-eslint tool chain), backend 6 (5 high, 1 critical; in `@nestjs/cli`, `prisma` / `@prisma/config`, `effect`, `minimatch`, `cross-spawn`).

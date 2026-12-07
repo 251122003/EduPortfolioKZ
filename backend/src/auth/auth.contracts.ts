@@ -45,11 +45,17 @@ export const phoneSchema = z
     return normalized;
   });
 
+// Password rules for a new account (student or organization staff).
+export const newPasswordSchema = z.string().min(8).max(128);
+
+// Staff email login: trimmed and lower-cased, so one email is one account (FR-25).
+export const staffLoginSchema = z.string().trim().toLowerCase().max(255).pipe(z.email());
+
 export const registerStudentSchema = z.object({
   iin: iinSchema,
   fullName: z.string().trim().min(1).max(255),
   phone: phoneSchema,
-  password: z.string().min(8).max(128),
+  password: newPasswordSchema,
   locale: z.enum(['kk', 'ru']).default('ru'),
   // Missing, false or any other value is a 422; the time of consent is set by the server.
   consent: z.literal(true, { message: 'Consent is required' }),
@@ -69,10 +75,7 @@ const loginPassword = z.string().min(1).max(128);
 
 export const loginSchema = z.union([
   z.object({ phone: phoneSchema, password: loginPassword }),
-  z.object({
-    login: z.string().trim().toLowerCase().max(255).pipe(z.email()),
-    password: loginPassword,
-  }),
+  z.object({ login: staffLoginSchema, password: loginPassword }),
 ]);
 
 /** The register body after validation: IIN and phone normalized, locale filled in. */

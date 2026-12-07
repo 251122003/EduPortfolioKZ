@@ -70,6 +70,15 @@ describe('LoginPage', () => {
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
   });
 
+  it('links to the organization registration page', () => {
+    renderLogin();
+
+    expect(screen.getByRole('link', { name: 'Подать заявку на регистрацию' })).toHaveAttribute(
+      'href',
+      '/register/organization',
+    );
+  });
+
   it('switches to the staff tab with email', () => {
     renderLogin();
     fireEvent.click(staffTab());

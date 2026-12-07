@@ -180,6 +180,12 @@ export function LoginPage(): ReactElement {
           {t.login.toRegister}
         </Link>
       </p>
+      <p className="text-center text-sm text-ink/70">
+        {t.login.isOrganization}{' '}
+        <Link to="/register/organization" className="font-medium text-primary hover:underline">
+          {t.login.registerOrganization}
+        </Link>
+      </p>
     </section>
   );
 }

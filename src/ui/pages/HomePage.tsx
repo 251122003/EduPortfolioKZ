@@ -24,6 +24,12 @@ export function HomePage(): ReactElement {
           >
             {t.home.verify}
           </a>
+          <Link
+            to="/register/organization"
+            className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
+          >
+            {t.home.registerOrganization}
+          </Link>
         </div>
       </section>
 

@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # Fails below 80% coverage (vite.config.ts). Playwright is not run in CI.
+      - run: npm run test:cov
+      - run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # prisma.config.ts requires DATABASE_URL; generate does not connect, so a placeholder is enough.
+      - run: npx prisma generate
+        env:
+          DATABASE_URL: postgresql://build:build@localhost:5432/build
+      - run: npm run lint
+      - run: npm run typecheck
+      # Unit tests; fails below 80% coverage (backend/vitest.config.ts).
+      - run: npm run test:cov
+
+  backend-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        # Throwaway database that exists only for this job.
+        env:
+          POSTGRES_USER: eduportfolio
+          POSTGRES_PASSWORD: eduportfolio
+          POSTGRES_DB: eduportfolio
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eduportfolio"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://eduportfolio:eduportfolio@localhost:5432/eduportfolio?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # Fresh random keys for every run; they never live in the repository.
+      - name: Generate secrets
+        run: |
+          for name in JWT_SECRET IIN_HMAC_KEY IIN_ENCRYPTION_KEY; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      # auth-login and admin-organizations e2e tests need the demo accounts.
+      - run: npx prisma db seed
+      - run: npm run test:e2e

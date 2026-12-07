@@ -165,7 +165,7 @@ The use case diagram and the full tabular specifications (actors, pre/post-condi
   3. Admin reviews the request and approves it.
   4. System applies the change, sets the award status to `corrected` or `revoked`, and writes the audit log with before and after values.
 - **Alternative and error flows:**
-  - A1. Minor edit of own award (place, document number, event title): applied immediately, status becomes `corrected`, audit log written, no Admin step.
+  - A1. Minor edit of own award (place, document number, event title): applied immediately, status becomes `corrected`, audit log written, a new AI review job is queued (FR-21), no Admin step. A new event title moves only this award to a new event with that title (same date, level and subject); the other awards of the old event are not changed. Implemented as `PATCH /awards/:id` (BE-25, §11).
   - A2. Organization tries to change another organization's award: 403.
   - A3. Admin rejects the request: a reason is required, award unchanged, decision logged.
   - A4. Award is already `revoked`: new requests are rejected with 409, except an Admin restore.
@@ -199,7 +199,7 @@ Priority: **Must** = needed for the MVP demo; **Should** = planned for the MVP, 
 | FR-2 | The system shall let only an Admin change an organization's status to `verified`, `rejected` or `suspended`, and shall reject event and award creation (403) from any organization that is not `verified`. | Must | API test |
 | FR-3 | The system shall let a verified organization create an event with title, date, level (`school`, `district`, `regional`, `national`, `international`) and subject. | Must | API test + browser e2e |
 | FR-4 | The system shall let a verified organization add an award to its own event with participant IIN, full name, phone, place, type (`diploma` / `certificate`) and document number, and shall reject a document number that already exists in the same organization (409). | Must | API test + DB unique constraint + browser e2e |
-| FR-5 | The system shall let an organization edit place, document number or event title of its own award, set the award status to `corrected`, and write the change to the audit log. | Should | API test |
+| FR-5 | The system shall let an organization edit place, document number or event title of its own award, set the award status to `corrected`, and write the change to the audit log. A revoked award cannot be edited (409). Implemented in the API (`PATCH /awards/:id`, BE-25); the `/org` form is planned (FE-21). | Should | API test (`organization-award-edit.e2e-spec.ts`) |
 | FR-6 | The system shall route a change of IIN, a revocation or a merge of duplicates through a change request that takes effect only after Admin approval. | Should | API test |
 
 ### 6.2 Students
@@ -290,8 +290,8 @@ Diagrams with triggers and guards: [diagrams/behavioral/state-machine-diagram.md
 | From | Event | Guard | To | Side effects |
 |---|---|---|---|---|
 | (new) | Organization creates award | org `verified` | `active` | audit log, AI job queued |
-| `active` | Organization edits own award | owner | `corrected` | audit log |
-| `corrected` | Organization edits own award | owner | `corrected` | audit log |
+| `active` | Organization edits own award | owner, org `verified` | `corrected` | audit log, AI job queued |
+| `corrected` | Organization edits own award | owner, org `verified` | `corrected` | audit log, AI job queued |
 | `active` / `corrected` | Change request approved (non-revoke) | Admin | `corrected` | audit log |
 | `active` / `corrected` | Change request approved (revoke) | Admin | `revoked` | audit log |
 | `revoked` | Admin restores | Admin | `corrected` | audit log |
@@ -419,7 +419,7 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 | GET | `/events` | Own events; returns `{ events: OrganizationEvent[] }` | 200 | 401, 403 | done |
 | POST | `/events/:id/awards` | Add award; returns `OrganizationAward` | 201 | 401, 403, 404, 409, 422 | done |
 | GET | `/awards` | Own awards; returns `{ awards: OrganizationAward[] }` | 200 | 401, 403 | done |
-| PATCH | `/awards/:id` | Edit own award | 200 | 403, 409 | planned |
+| PATCH | `/awards/:id` | Edit place, document number or event title of own award (UC-4 A1); returns `OrganizationAward` | 200 | 401, 403, 404, 409, 422 | done |
 | POST | `/change-requests` | Request global change | 201 | 403, 409 | planned |
 | PATCH | `/admin/change-requests/:id` | Approve / reject | 200 | 403, 422 | planned |
 | GET | `/admin/ai-flags` | List AI flags | 200 | 403 | planned |
@@ -460,14 +460,17 @@ Status: `done` = implemented and tested; `planned` = specified, not in the code 
 - `POST /events/:id/awards` body: `iin` (format and checksum as in UC-1), `fullName` (1–255), `phone` (Kazakhstan mobile), `type` (`diploma` / `certificate`), `place` (positive integer, `null` or absent), `documentNumber` (1–100). The system looks the student up by IIN hash. With no record it creates an `unclaimed` one (IIN and phone encrypted, plus HMAC hashes) that the student claims at registration (UC-1). With a record whose normalized full name or phone differs, it answers 409. The award is saved as `active`, and audit entries (`event`, `student`, `award`, without IIN, phone or name) plus one `ai_jobs` row are written in the same transaction. `:id` must be a UUID (otherwise 422); an unknown event or another organization's event gives 404 `NOT_FOUND`.
 - `OrganizationAward` is `{ id, type, place, documentNumber, status, participantName, event { id, title, date }, createdAt }`. `participantName` is the full name the organization entered. It never contains IIN, phone, the student id or hashes. `GET /awards` lists all of the organization's awards, newest first.
 - UC-2 A5 (a warning for a future event date) is not implemented yet. Such awards are still queued for AI review.
+- `PATCH /awards/:id` (UC-4 A1, FR-5, FR-21; BE-25) body: any of `place` (positive integer or `null`), `documentNumber` (1–100), `eventTitle` (1–255); at least one is required. Any other field (`iin`, `phone`, `fullName`, `type`, `status`, ...) gives 422, and so does an empty body or a `:id` that is not a UUID. An unknown award gives 404 `NOT_FOUND`, another organization's award 403 `FORBIDDEN` (UC-4 A2), a `revoked` award 409 `AWARD_REVOKED` (UC-4 A4), a document number of another award of the organization 409 `AWARD_EXISTS`. A new `eventTitle` creates a new event of the organization with that title and the old event's date, level and subject, and moves only this award to it; the old event and its other awards are not changed. On success the award becomes `corrected` (from `active` or `corrected`), and in the same transaction the system writes an audit entry `entity = 'award'`, `action = 'update'`, `actor_id` = the staff user, with `before` / `after` of the changed fields only (`place`, `documentNumber`, `eventId` + `eventTitle`, and `status` when it changes), never IIN, phone or name; plus `event` / `create` for a new event and one new `ai_jobs` row. If every sent value equals the current one, the award is returned unchanged with no audit entry and no AI job. The award row is locked (`SELECT ... FOR UPDATE`) for the whole transaction and updated only `WHERE status IN ('active', 'corrected')`, so parallel edits of one award run one after another and an edit never overwrites a revoke; two parallel edits of different awards to the same new number give one 200 and one 409 `AWARD_EXISTS` (UNIQUE index). 200 body: `OrganizationAward`. Awards are never deleted (FR-19).
 
 | Status | Code | When |
 |---|---|---|
 | 403 | `ORGANIZATION_NOT_VERIFIED` | The organization's status is not `verified` (FR-2) |
-| 404 | `NOT_FOUND` | Unknown event, or an event of another organization |
-| 409 | `AWARD_EXISTS` | The document number already exists in this organization (UC-2 A2) |
+| 403 | `FORBIDDEN` | `PATCH /awards/:id` for another organization's award (UC-4 A2) |
+| 404 | `NOT_FOUND` | Unknown event, or an event of another organization; unknown award in `PATCH /awards/:id` |
+| 409 | `AWARD_EXISTS` | The document number already exists in this organization (UC-2 A2), also when an edit sets it |
+| 409 | `AWARD_REVOKED` | `PATCH /awards/:id` for a `revoked` award (UC-4 A4) |
 | 409 | `PARTICIPANT_DATA_MISMATCH` | The IIN is known, but the full name or phone differs (UC-2 A4); one text for both cases |
-| 422 | `VALIDATION_ERROR` | Invalid IIN, phone, date or a missing field (UC-2 A3) |
+| 422 | `VALIDATION_ERROR` | Invalid IIN, phone, date or a missing field (UC-2 A3); for `PATCH /awards/:id` an empty body, an unknown field or a wrong value |
 
 Every error uses one body format: `{ "error": { "code": "...", "message": "..." } }`.
 

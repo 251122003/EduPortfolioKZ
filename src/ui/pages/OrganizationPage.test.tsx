@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/http';
 import * as organizationApi from '../../api/organization';
 import { routes } from '../../router';
 import { useEventsStore } from '../../stores/eventsStore';
+import { useLanguageStore } from '../../stores/languageStore';
 import { useOrganizationStore } from '../../stores/organizationStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { makeOrgAward, makeOrgEvent, makeOrgUser } from '../../test/organization';
@@ -27,6 +28,7 @@ vi.mock('../../api/organization', () => ({
   getEvents: vi.fn(),
   createEvent: vi.fn(),
   createAward: vi.fn(),
+  updateAward: vi.fn(),
 }));
 
 function renderOrg(): void {
@@ -443,5 +445,271 @@ describe('OrganizationPage: issue an award', () => {
 
     expect(organizationApi.createEvent).toHaveBeenCalledTimes(1);
     expect(button).toBeDisabled();
+  });
+});
+
+describe('OrganizationPage: edit an award', () => {
+  const award = makeOrgAward({
+    id: 'a1',
+    place: 1,
+    documentNumber: 'DOC-1',
+    event: { id: 'e1', title: 'Городская олимпиада', date: '2025-03-15' },
+  });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useOrganizationStore.setState({ awards: null, loading: false, error: null });
+    useEventsStore.setState({ events: null, loading: false, error: null });
+    useSessionStore.setState({ user: makeOrgUser(), checked: true, loading: false, error: null });
+    // No events: the "issue an award" form with the same labels is not on the page.
+    vi.mocked(organizationApi.getEvents).mockResolvedValue({ events: [] });
+    vi.mocked(organizationApi.getOrganizationAwards).mockResolvedValue({ awards: [award] });
+  });
+
+  afterEach(() => {
+    useLanguageStore.getState().setLanguage('ru');
+  });
+
+  async function openEdit(name = 'Диплом · 1 место'): Promise<HTMLElement> {
+    const card = await screen.findByRole('article', { name });
+    fireEvent.click(within(card).getByRole('button', { name: 'Исправить' }));
+    return within(card).getByRole('form', { name: 'Исправить награду' });
+  }
+
+  function editField(form: HTMLElement, label: string, value: string): void {
+    fireEvent.change(within(form).getByLabelText(label), { target: { value } });
+  }
+
+  function save(form: HTMLElement): void {
+    fireEvent.click(within(form).getByRole('button', { name: 'Сохранить' }));
+  }
+
+  it('active and corrected awards have "Исправить", a revoked one does not', async () => {
+    vi.mocked(organizationApi.getOrganizationAwards).mockResolvedValue({
+      awards: [
+        makeOrgAward({ id: 'a1', status: 'active', place: 1 }),
+        makeOrgAward({ id: 'a2', status: 'corrected', place: 2 }),
+        makeOrgAward({ id: 'a3', status: 'revoked', place: 3 }),
+      ],
+    });
+    renderOrg();
+
+    const active = await screen.findByRole('article', { name: 'Диплом · 1 место' });
+    expect(within(active).getByRole('button', { name: 'Исправить' })).toBeInTheDocument();
+    const corrected = screen.getByRole('article', { name: 'Диплом · 2 место' });
+    expect(within(corrected).getByRole('button', { name: 'Исправить' })).toBeInTheDocument();
+    const revoked = screen.getByRole('article', { name: 'Диплом · 3 место' });
+    expect(within(revoked).queryByRole('button', { name: 'Исправить' })).not.toBeInTheDocument();
+  });
+
+  it('opens the form with the current values; "Отмена" closes it without a request', async () => {
+    renderOrg();
+    const form = await openEdit();
+
+    expect(within(form).getByLabelText('Место')).toHaveValue('1');
+    expect(within(form).getByLabelText('Номер документа')).toHaveValue('DOC-1');
+    expect(within(form).getByLabelText('Название события')).toHaveValue('Городская олимпиада');
+    // No IIN, phone or participant name in the form.
+    expect(within(form).queryByLabelText(/ИИН|Телефон|ФИО/)).not.toBeInTheDocument();
+
+    editField(form, 'Место', '5');
+    fireEvent.click(within(form).getByRole('button', { name: 'Отмена' }));
+
+    expect(screen.queryByRole('form', { name: 'Исправить награду' })).not.toBeInTheDocument();
+    expect(organizationApi.updateAward).not.toHaveBeenCalled();
+    expect(screen.getByRole('article', { name: 'Диплом · 1 место' })).toHaveTextContent('DOC-1');
+  });
+
+  it('only one award is edited at a time', async () => {
+    vi.mocked(organizationApi.getOrganizationAwards).mockResolvedValue({
+      awards: [makeOrgAward({ id: 'a1', place: 1 }), makeOrgAward({ id: 'a2', place: 2 })],
+    });
+    renderOrg();
+    await openEdit();
+
+    const other = screen.getByRole('article', { name: 'Диплом · 2 место' });
+    expect(within(other).getByRole('button', { name: 'Исправить' })).toBeDisabled();
+    expect(screen.getAllByRole('form', { name: 'Исправить награду' })).toHaveLength(1);
+  });
+
+  it('sends only the changed fields', async () => {
+    vi.mocked(organizationApi.updateAward).mockResolvedValue({ ...award, status: 'corrected', place: null });
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Место', '');
+    editField(form, 'Номер документа', ' DOC-1 ');
+    save(form);
+
+    expect(await screen.findByText('Награда исправлена')).toBeInTheDocument();
+    expect(organizationApi.updateAward).toHaveBeenCalledWith('a1', { place: null });
+    // Place only: the events are not loaded again.
+    expect(organizationApi.getEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('without changes sends nothing and says so', async () => {
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Название события', ' Городская олимпиада ');
+    save(form);
+
+    const card = screen.getByRole('article', { name: 'Диплом · 1 место' });
+    expect(within(card).getByRole('status')).toHaveTextContent('Изменений нет');
+    expect(screen.queryByRole('form', { name: 'Исправить награду' })).not.toBeInTheDocument();
+    expect(organizationApi.updateAward).not.toHaveBeenCalled();
+  });
+
+  it('after 200 the card shows the award from the response and the events are reloaded', async () => {
+    const updated = makeOrgAward({
+      id: 'a1',
+      status: 'corrected',
+      place: 2,
+      documentNumber: 'DOC-9',
+      event: { id: 'e2', title: 'Олимпиада 2', date: '2025-03-15' },
+    });
+    vi.mocked(organizationApi.updateAward).mockResolvedValue(updated);
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Место', '2');
+    editField(form, 'Номер документа', 'DOC-9');
+    editField(form, 'Название события', ' Олимпиада 2 ');
+    save(form);
+
+    const card = await screen.findByRole('article', { name: 'Диплом · 2 место' });
+    expect(organizationApi.updateAward).toHaveBeenCalledWith('a1', {
+      place: 2,
+      documentNumber: 'DOC-9',
+      eventTitle: 'Олимпиада 2',
+    });
+    expect(card).toHaveTextContent('Исправлен');
+    expect(within(card).getByText('Исправлен')).toHaveClass('bg-yellow-100');
+    expect(card).toHaveTextContent('DOC-9');
+    expect(card).toHaveTextContent('Олимпиада 2');
+    expect(within(card).getByRole('status')).toHaveTextContent('Награда исправлена');
+    expect(screen.queryByRole('form', { name: 'Исправить награду' })).not.toBeInTheDocument();
+    await waitFor(() => expect(organizationApi.getEvents).toHaveBeenCalledTimes(2));
+    expect(organizationApi.getOrganizationAwards).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Номер документа', '  ', 'Заполните это поле'],
+    ['Место', '0', 'Место должно быть целым числом больше нуля'],
+    ['Место', '1.5', 'Место должно быть целым числом больше нуля'],
+    ['Название события', 'а'.repeat(256), 'Не больше 255 символов'],
+    ['Номер документа', 'D'.repeat(101), 'Не больше 100 символов'],
+  ])('checks %s = %j before sending', async (label, value, text) => {
+    renderOrg();
+    const form = await openEdit();
+    editField(form, label, value);
+    save(form);
+
+    const input = within(form).getByLabelText(label);
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(text));
+    expect(input).toHaveFocus();
+    expect(organizationApi.updateAward).not.toHaveBeenCalled();
+  });
+
+  it('422 shows the errors under the fields named by the server and keeps the input', async () => {
+    vi.mocked(organizationApi.updateAward).mockRejectedValue(
+      new ApiError(422, 'VALIDATION_ERROR', 'documentNumber: Too long; eventTitle: Too long'),
+    );
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Номер документа', 'DOC-2');
+    editField(form, 'Название события', 'Олимпиада 2');
+    save(form);
+
+    await waitFor(() =>
+      expect(within(form).getByLabelText('Номер документа')).toHaveAccessibleDescription('Проверьте значение поля'),
+    );
+    expect(within(form).getByLabelText('Название события')).toHaveAccessibleDescription('Проверьте значение поля');
+    expect(within(form).getByLabelText('Место')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText(/Too long/)).not.toBeInTheDocument();
+    expect(within(form).getByLabelText('Номер документа')).toHaveValue('DOC-2');
+  });
+
+  it('AWARD_EXISTS is shown under the document number', async () => {
+    vi.mocked(organizationApi.updateAward).mockRejectedValue(new ApiError(409, 'AWARD_EXISTS', 'exists'));
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Номер документа', 'DOC-2');
+    save(form);
+
+    await waitFor(() =>
+      expect(within(form).getByLabelText('Номер документа')).toHaveAccessibleDescription(
+        'Награда с таким номером документа уже есть у вашей организации',
+      ),
+    );
+    expect(within(form).getByLabelText('Номер документа')).toHaveValue('DOC-2');
+  });
+
+  it.each([
+    ['AWARD_REVOKED', 409, 'Награда отозвана, её нельзя исправить. Список обновлён'],
+    ['NOT_FOUND', 404, 'Награда не найдена. Список обновлён'],
+  ] as const)('%s closes the form, shows the text above the list and reloads it', async (code, status, text) => {
+    vi.mocked(organizationApi.updateAward).mockRejectedValue(new ApiError(status, code, 'server text'));
+    vi.mocked(organizationApi.getOrganizationAwards)
+      .mockResolvedValueOnce({ awards: [award] })
+      .mockResolvedValueOnce({ awards: [{ ...award, status: 'revoked' }] });
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Место', '2');
+    save(form);
+
+    expect(await within(awardsSection()).findByRole('alert')).toHaveTextContent(text);
+    expect(screen.queryByText('server text')).not.toBeInTheDocument();
+    await waitFor(() => expect(organizationApi.getOrganizationAwards).toHaveBeenCalledTimes(2));
+    const card = await screen.findByRole('article', { name: 'Диплом · 1 место' });
+    expect(card).toHaveTextContent('Отозван');
+    expect(within(card).queryByRole('button', { name: 'Исправить' })).not.toBeInTheDocument();
+    expect(within(awardsSection()).getByRole('alert')).toHaveTextContent(text);
+  });
+
+  it.each([
+    ['ORGANIZATION_NOT_VERIFIED', 403, notVerifiedText],
+    ['FORBIDDEN', 403, /Эта страница доступна только организациям/],
+    ['INTERNAL_ERROR', 500, /Ошибка на сервере/],
+  ] as const)('%s is shown above the buttons and the input stays', async (code, status, text) => {
+    vi.mocked(organizationApi.updateAward).mockRejectedValue(new ApiError(status, code, 'server text'));
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Место', '3');
+    save(form);
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent(text);
+    expect(screen.queryByText('server text')).not.toBeInTheDocument();
+    expect(within(form).getByLabelText('Место')).toHaveValue('3');
+    expect(organizationApi.getOrganizationAwards).toHaveBeenCalledTimes(1);
+  });
+
+  it('a double click sends one request; both buttons are disabled while it runs', async () => {
+    vi.mocked(organizationApi.updateAward).mockReturnValue(new Promise(() => undefined));
+    renderOrg();
+    const form = await openEdit();
+    editField(form, 'Место', '2');
+    const button = within(form).getByRole('button', { name: 'Сохранить' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(organizationApi.updateAward).toHaveBeenCalledTimes(1);
+    expect(within(form).getByRole('button', { name: 'Сохраняется…' })).toBeDisabled();
+    expect(within(form).getByRole('button', { name: 'Отмена' })).toBeDisabled();
+  });
+
+  it('works in Kazakh', async () => {
+    useLanguageStore.getState().setLanguage('kk');
+    vi.mocked(organizationApi.updateAward).mockResolvedValue({ ...award, status: 'corrected', place: 2 });
+    renderOrg();
+
+    const card = await screen.findByRole('article', { name: 'Диплом · 1 орын' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Түзету' }));
+    const form = within(card).getByRole('form', { name: 'Марапатты түзету' });
+    expect(within(form).getByLabelText('Құжат нөмірі')).toHaveValue('DOC-1');
+    expect(within(form).getByLabelText('Іс-шара атауы')).toHaveValue('Городская олимпиада');
+    expect(within(form).getByRole('button', { name: 'Болдырмау' })).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText('Орын'), { target: { value: '2' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Сақтау' }));
+
+    expect(await screen.findByText('Марапат түзетілді')).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: /Диплом/ })).toHaveTextContent('Түзетілген');
   });
 });

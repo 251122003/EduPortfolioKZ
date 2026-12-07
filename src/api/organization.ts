@@ -5,6 +5,7 @@ import type {
   OrganizationAwardsResponse,
   OrganizationEvent,
   OrganizationEventsResponse,
+  UpdateAwardRequest,
 } from '../types/api';
 import { request } from './http';
 
@@ -33,6 +34,18 @@ export function createEvent(body: CreateEventRequest): Promise<OrganizationEvent
 export function createAward(eventId: string, body: CreateAwardRequest): Promise<OrganizationAward> {
   return request<OrganizationAward>(`/events/${encodeURIComponent(eventId)}/awards`, {
     method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * Edits place, document number or event title of an own award (UC-4 A1); send only changed fields.
+ * 403 FORBIDDEN (another organization's award), 404 NOT_FOUND, 409 AWARD_EXISTS,
+ * 409 AWARD_REVOKED, 422 VALIDATION_ERROR.
+ */
+export function updateAward(id: string, body: UpdateAwardRequest): Promise<OrganizationAward> {
+  return request<OrganizationAward>(`/awards/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
     body: JSON.stringify(body),
   });
 }

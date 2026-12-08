@@ -5,7 +5,8 @@ import type { AdminFact, CreateFactRequest, UpdateFactRequest } from '../types/a
 
 /** Result of the last change, shown above the list. */
 export type FactNotice =
-  { kind: 'done'; action: 'created' | 'updated' | 'enabled' | 'disabled' } | { kind: 'error'; code: string };
+  | { kind: 'done'; action: 'created' | 'updated' | 'enabled' | 'disabled' | 'deleted' }
+  | { kind: 'error'; code: string };
 
 function codeOf(error: unknown): string {
   return error instanceof ApiError ? error.code : 'UNKNOWN';
@@ -25,6 +26,8 @@ interface AdminFactsState {
   createFact: (body: CreateFactRequest) => Promise<boolean>;
   /** Changes a fact, including on/off. Resolves true on success. Ignored while another request runs. */
   updateFact: (id: string, body: UpdateFactRequest) => Promise<boolean>;
+  /** Deletes a fact for good. Resolves true on success. Ignored while another request runs. */
+  deleteFact: (id: string) => Promise<boolean>;
 }
 
 export const useAdminFactsStore = create<AdminFactsState>((set, get) => ({
@@ -81,6 +84,26 @@ export const useAdminFactsStore = create<AdminFactsState>((set, get) => ({
       const code = codeOf(error);
       set({ notice: { kind: 'error', code }, saving: null });
       // The list on the screen is out of date.
+      if (code === 'NOT_FOUND') void get().loadFacts();
+      return false;
+    }
+  },
+
+  deleteFact: async (id) => {
+    // A second click while the first request runs would send DELETE twice.
+    if (get().saving !== null) return false;
+    set({ saving: id, notice: null });
+    try {
+      await factsApi.deleteFact(id);
+      set((state) => ({
+        facts: state.facts?.filter((fact) => fact.id !== id) ?? null,
+        notice: { kind: 'done', action: 'deleted' },
+        saving: null,
+      }));
+      return true;
+    } catch (error) {
+      const code = codeOf(error);
+      set({ notice: { kind: 'error', code }, saving: null });
       if (code === 'NOT_FOUND') void get().loadFacts();
       return false;
     }

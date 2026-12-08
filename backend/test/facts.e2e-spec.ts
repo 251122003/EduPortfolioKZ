@@ -6,7 +6,12 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { FACTS_CLOCK } from '../src/facts/facts.clock.js';
 import { FactsRepository } from '../src/facts/facts.repository.js';
-import type { AdminFact, AdminFactsResponse, PublicFact } from '../src/facts/facts.types.js';
+import type {
+  AdminFact,
+  AdminFactsResponse,
+  PublicFact,
+  PublicFactsResponse,
+} from '../src/facts/facts.types.js';
 import { isoWeek, pickFactForWeek } from '../src/facts/fact-week.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -19,6 +24,7 @@ const ADMIN_LOGIN = 'admin@eduportfolio.test';
 const ORG_LOGIN = 'org@eduportfolio.test';
 const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'Demo-Password-2026';
 const CURRENT = '/api/facts/current';
+const LIST = '/api/facts';
 const ADMIN = '/api/admin/facts';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -127,6 +133,44 @@ describe('Facts of the week (e2e)', () => {
       } finally {
         await empty.close();
       }
+    });
+  });
+
+  describe('GET /facts', () => {
+    it('lists active facts in rotation order with the index of the fact of the week', async () => {
+      now = new Date('2026-12-08T10:00:00.000Z'); // week 50
+      const response = await request(app.getHttpServer()).get(LIST).expect(200);
+      const body = response.body as PublicFactsResponse;
+
+      const ordered = await prisma.fact.findMany({
+        where: { active: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      expect(body.facts).toEqual(
+        ordered.map(({ textRu, textKk, sourceName, sourceUrl, theme }) => ({
+          textRu,
+          textKk,
+          sourceName,
+          sourceUrl,
+          theme,
+        })),
+      );
+      expect(body.currentIndex).toBe(isoWeek(now) % ordered.length);
+      for (const item of body.facts) {
+        expect(item).not.toHaveProperty('id');
+        expect(item).not.toHaveProperty('createdAt');
+      }
+
+      const current = (await request(app.getHttpServer()).get(CURRENT).expect(200)).body as PublicFact;
+      expect(body.facts[body.currentIndex]).toEqual(current);
+    });
+
+    it('moves the index with the fixed clock', async () => {
+      now = new Date('2026-12-14T00:00:00.000Z'); // week 51
+      const body = (await request(app.getHttpServer()).get(LIST).expect(200))
+        .body as PublicFactsResponse;
+      expect(body.currentIndex).toBe(51 % body.facts.length);
+      now = new Date('2026-12-08T10:00:00.000Z');
     });
   });
 
@@ -241,6 +285,49 @@ describe('Facts of the week (e2e)', () => {
       expect(audit[1].after).toEqual({ textKk: `Жаңа дерек ${run}`, theme: 'books' });
       expect(audit[2].before).toEqual({ active: true });
       expect(audit[2].after).toEqual({ active: false });
+    });
+
+    it('deletes a fact: 401, 403, 422, then 204 with an audit snapshot, then 404', async () => {
+      const created = (
+        await request(app.getHttpServer())
+          .post(ADMIN)
+          .set('Cookie', adminCookie)
+          .send(validFact({ textRu: `delete ${run}`, active: false }))
+          .expect(201)
+      ).body as AdminFact;
+      const path = `${ADMIN}/${created.id}`;
+
+      await request(app.getHttpServer()).delete(path).expect(401);
+      const forbidden = await request(app.getHttpServer())
+        .delete(path)
+        .set('Cookie', orgCookie)
+        .expect(403);
+      expect((forbidden.body as { error: { code: string } }).error.code).toBe('FORBIDDEN');
+      await request(app.getHttpServer())
+        .delete(`${ADMIN}/not-a-uuid`)
+        .set('Cookie', adminCookie)
+        .expect(422);
+      expect(await prisma.fact.count({ where: { id: created.id } })).toBe(1);
+
+      const response = await request(app.getHttpServer())
+        .delete(path)
+        .set('Cookie', adminCookie)
+        .expect(204);
+      expect(response.text).toBe('');
+      expect(await prisma.fact.count({ where: { id: created.id } })).toBe(0);
+
+      const audit = await prisma.auditLog.findMany({
+        where: { entity: 'fact', entityId: created.id, action: 'delete' },
+      });
+      expect(audit).toHaveLength(1);
+      expect(audit[0].before).toEqual(created);
+      expect(audit[0].after).toBeNull();
+
+      const again = await request(app.getHttpServer())
+        .delete(path)
+        .set('Cookie', adminCookie)
+        .expect(404);
+      expect((again.body as { error: { code: string } }).error.code).toBe('NOT_FOUND');
     });
   });
 });

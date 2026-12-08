@@ -34,7 +34,8 @@ const factSelect = {
   createdAt: true,
 } as const;
 
-// facts as the admin manages them (BE-34). Facts are never deleted: the admin turns one off.
+// facts as the admin manages them (BE-34). The admin can turn a fact off or delete it;
+// the service writes the deleted fact to audit_log first.
 @Injectable()
 export class AdminFactsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -57,5 +58,11 @@ export class AdminFactsRepository {
 
   update(id: string, data: Partial<FactData>, db: DbClient = this.prisma): Promise<AdminFactRow> {
     return db.fact.update({ where: { id }, data, select: factSelect });
+  }
+
+  /** Deletes the fact. Resolves with the number of deleted rows: 0 when it was already gone. */
+  async delete(id: string, db: DbClient = this.prisma): Promise<number> {
+    const { count } = await db.fact.deleteMany({ where: { id } });
+    return count;
   }
 }

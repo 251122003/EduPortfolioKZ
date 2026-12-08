@@ -1,4 +1,25 @@
-import { isoWeek, pickFactForWeek } from './fact-week.js';
+import { isoWeek, pickFactForWeek, sortForRotation, weekIndex } from './fact-week.js';
+
+describe('sortForRotation', () => {
+  it('sorts by created_at, then id, without changing the input', () => {
+    const a = { id: 'a', createdAt: new Date('2026-01-01T00:00:00Z') };
+    const b = { id: 'b', createdAt: new Date('2026-01-02T00:00:00Z') };
+    const c = { id: 'c', createdAt: new Date('2026-01-02T00:00:00Z') };
+    const input = [c, b, a];
+    expect(sortForRotation(input)).toEqual([a, b, c]);
+    expect(input).toEqual([c, b, a]);
+  });
+});
+
+describe('weekIndex', () => {
+  it('is the ISO week mod count, and 0 for an empty rotation', () => {
+    const week50 = new Date('2026-12-08T10:00:00Z');
+    expect(weekIndex(3, week50)).toBe(2);
+    expect(weekIndex(7, week50)).toBe(1);
+    expect(weekIndex(1, week50)).toBe(0);
+    expect(weekIndex(0, week50)).toBe(0);
+  });
+});
 
 describe('isoWeek', () => {
   it.each([

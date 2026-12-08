@@ -4,7 +4,7 @@ import type { FactsService } from './facts.service.js';
 import type { PublicFact } from './facts.types.js';
 
 describe('FactsController', () => {
-  const facts = { getCurrent: vi.fn() };
+  const facts = { getCurrent: vi.fn(), listAll: vi.fn() };
   const controller = new FactsController(facts as unknown as FactsService);
   const res = { status: vi.fn() };
 
@@ -29,5 +29,11 @@ describe('FactsController', () => {
     facts.getCurrent.mockResolvedValue(fact);
     await expect(controller.current(res as unknown as Response)).resolves.toEqual(fact);
     expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it('lists every active fact with the index of the fact of the week', async () => {
+    const response = { facts: [], currentIndex: 0 };
+    facts.listAll.mockResolvedValue(response);
+    await expect(controller.list()).resolves.toBe(response);
   });
 });

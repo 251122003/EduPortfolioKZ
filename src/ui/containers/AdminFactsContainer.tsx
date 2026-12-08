@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactElement, useEffect, useState } from 'react';
+import { type FormEvent, type MouseEvent, type ReactElement, useEffect, useState } from 'react';
 import { errorText, getT, useT } from '../../i18n';
 import { type FactNotice, useAdminFactsStore } from '../../stores/adminFactsStore';
 import type { AdminFact, CreateFactRequest, FactThemeName } from '../../types/api';
@@ -200,65 +200,155 @@ function FactForm({ fact, busy, onSubmit, onCancel }: FactFormProps): ReactEleme
   );
 }
 
-interface FactCardProps {
+/** Length of the RU text shown in a collapsed row. */
+const PREVIEW_LENGTH = 80;
+
+/** The first PREVIEW_LENGTH characters of the text, with «…» when it is longer. */
+function preview(text: string): string {
+  const chars = Array.from(text);
+  return chars.length <= PREVIEW_LENGTH ? text : `${chars.slice(0, PREVIEW_LENGTH).join('').trimEnd()}…`;
+}
+
+const smallButton =
+  'min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50';
+const dangerButton =
+  'min-h-11 rounded-lg bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50';
+
+interface FactRowProps {
   fact: AdminFact;
   /** Id of the fact whose request runs now ('new' for a create); one request at a time. */
   saving: string | null;
   onEdit: () => void;
   onToggle: () => void;
+  onDelete: () => void;
 }
 
-function FactCard({ fact, saving, onEdit, onToggle }: FactCardProps): ReactElement {
+/** One compact line of the list: theme, short RU text, status and actions; details open on click. */
+function FactRow({ fact, saving, onEdit, onToggle, onDelete }: FactRowProps): ReactElement {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const detailsId = `fact-details-${fact.id}`;
+  const busy = saving === fact.id;
+  const locked = saving !== null;
+
+  function onRowClick(event: MouseEvent<HTMLDivElement>): void {
+    // Buttons and links inside the row do their own job.
+    if (event.target instanceof Element && event.target.closest('button, a') !== null) return;
+    setOpen((current) => !current);
+  }
+
   return (
-    <article aria-label={fact.textRu} className="space-y-3 rounded-xl border border-ink/10 bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
+    <article aria-label={preview(fact.textRu)} className="rounded-xl border border-ink/10 bg-white shadow-sm">
+      {/* Row click is a mouse shortcut only: the «Подробнее» button gives the same toggle to keyboard users. */}
+      <div onClick={onRowClick} className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 p-3">
+        <p className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
           <span className="sr-only">{t.admin.facts.theme}: </span>
           {t.facts.themes[fact.theme]}
         </p>
+        <p className="min-w-0 flex-1 basis-48 break-words">{preview(fact.textRu)}</p>
         <p
-          className={`rounded-full px-3 py-1 text-sm font-medium ${
+          className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${
             fact.active ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-800'
           }`}
         >
           <span className="sr-only">{t.admin.facts.statusLabel}: </span>
           {fact.active ? t.admin.facts.status.active : t.admin.facts.status.inactive}
         </p>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((current) => !current)}
+            className={smallButton}
+          >
+            {open ? t.admin.facts.hideDetails : t.admin.facts.details}
+          </button>
+          {confirming ? (
+            <div
+              role="group"
+              aria-label={t.admin.facts.deleteConfirm}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !busy) setConfirming(false);
+              }}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <span className="text-sm font-medium text-red-800">{t.admin.facts.deleteConfirm}</span>
+              <button
+                type="button"
+                onClick={onDelete}
+                disabled={locked}
+                aria-busy={busy || undefined}
+                className={dangerButton}
+              >
+                {busy ? t.admin.running : t.admin.facts.yes}
+              </button>
+              <button
+                type="button"
+                ref={(element) => element?.focus()}
+                onClick={() => setConfirming(false)}
+                disabled={busy}
+                className={smallButton}
+              >
+                {t.admin.facts.cancel}
+              </button>
+            </div>
+          ) : (
+            <>
+              <button type="button" onClick={onEdit} disabled={locked} className={smallButton}>
+                {t.admin.facts.edit}
+              </button>
+              <button
+                type="button"
+                onClick={onToggle}
+                disabled={locked}
+                aria-busy={busy || undefined}
+                className={smallButton}
+              >
+                {busy ? t.admin.running : fact.active ? t.admin.facts.disable : t.admin.facts.enable}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                disabled={locked}
+                className={`${smallButton} text-red-800`}
+              >
+                {t.admin.facts.delete}
+              </button>
+            </>
+          )}
+        </div>
       </div>
-      <p className="break-words">{fact.textRu}</p>
-      <p className="break-words text-ink/80">{fact.textKk}</p>
-      <p className="text-sm text-ink/70">
-        {t.facts.source}{' '}
-        <a href={fact.sourceUrl} target="_blank" rel="noopener noreferrer" className="break-all text-primary underline">
-          {fact.sourceName}
-        </a>
-      </p>
-      <p className="text-sm text-ink/70">{t.admin.facts.createdAt(formatTimestampDate(fact.createdAt))}</p>
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onEdit}
-          disabled={saving !== null}
-          className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-5 font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50 sm:w-auto"
-        >
-          {t.admin.facts.edit}
-        </button>
-        <button
-          type="button"
-          onClick={onToggle}
-          disabled={saving !== null}
-          aria-busy={saving === fact.id || undefined}
-          className="min-h-11 w-full rounded-lg bg-primary px-5 font-medium text-white hover:bg-primary-dark disabled:opacity-50 sm:w-auto"
-        >
-          {saving === fact.id ? t.admin.running : fact.active ? t.admin.facts.disable : t.admin.facts.enable}
-        </button>
-      </div>
+      {open && (
+        <div id={detailsId} className="space-y-2 border-t border-ink/10 p-3">
+          <p className="break-words">
+            <span className="font-medium">{t.admin.facts.textRu}: </span>
+            {fact.textRu}
+          </p>
+          <p className="break-words">
+            <span className="font-medium">{t.admin.facts.textKk}: </span>
+            {fact.textKk}
+          </p>
+          <p className="text-sm text-ink/70">
+            {t.facts.source}{' '}
+            <a
+              href={fact.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all text-primary underline"
+            >
+              {fact.sourceName}
+            </a>
+          </p>
+          <p className="text-sm text-ink/70">{t.admin.facts.createdAt(formatTimestampDate(fact.createdAt))}</p>
+        </div>
+      )}
     </article>
   );
 }
 
-/** BE-34: the admin lists, adds, edits and turns on/off the facts of the week. */
+/** BE-34: the admin lists, adds, edits, turns on/off and deletes the facts of the week. */
 export function AdminFactsContainer(): ReactElement {
   const t = useT();
   const facts = useAdminFactsStore((state) => state.facts);
@@ -269,6 +359,7 @@ export function AdminFactsContainer(): ReactElement {
   const loadFacts = useAdminFactsStore((state) => state.loadFacts);
   const createFact = useAdminFactsStore((state) => state.createFact);
   const updateFact = useAdminFactsStore((state) => state.updateFact);
+  const deleteFact = useAdminFactsStore((state) => state.deleteFact);
   /** 'new' while the add form is open, a fact id while that fact is edited, null otherwise. */
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -303,7 +394,7 @@ export function AdminFactsContainer(): ReactElement {
     body = <p className="rounded-lg bg-white px-4 py-6 text-center text-ink/70 shadow-sm">{t.admin.facts.empty}</p>;
   } else {
     body = (
-      <ul aria-label={t.admin.facts.listLabel} className="grid gap-3">
+      <ul aria-label={t.admin.facts.listLabel} className="grid gap-2">
         {facts.map((fact) => (
           <li key={fact.id}>
             {editing === fact.id ? (
@@ -318,11 +409,12 @@ export function AdminFactsContainer(): ReactElement {
                 onCancel={() => setEditing(null)}
               />
             ) : (
-              <FactCard
+              <FactRow
                 fact={fact}
                 saving={saving}
                 onEdit={() => setEditing(fact.id)}
                 onToggle={() => void updateFact(fact.id, { active: !fact.active })}
+                onDelete={() => void deleteFact(fact.id)}
               />
             )}
           </li>

@@ -6,9 +6,11 @@ import { useEventsStore } from '../../stores/eventsStore';
 import { useOrganizationStore } from '../../stores/organizationStore';
 import type { AwardTypeName, OrganizationEvent } from '../../types/api';
 import { checkIin, type IinCheck, normalizeIin } from '../../validation/iin';
+import { isCompletePhone, toApiPhone } from '../../validation/phone';
 import { parsePlace } from '../../validation/place';
 import { formatDate } from '../format';
 import { FormAlert, FormField, SelectField, SubmitButton } from '../components/FormField';
+import { PhoneField } from '../components/PhoneField';
 
 interface AwardValues {
   eventId: string;
@@ -74,8 +76,7 @@ function validate(values: AwardValues): FieldErrors {
   const iinCheck = checkIin(values.iin);
   if (iinCheck !== 'ok') errors.iin = iinErrors()[iinCheck];
   if (values.fullName.trim() === '') errors.fullName = t.form.required;
-  const phoneDigits = values.phone.replace(/\D/g, '').length;
-  if (phoneDigits !== 10 && phoneDigits !== 11) errors.phone = t.organization.phoneInvalid;
+  if (!isCompletePhone(values.phone)) errors.phone = t.organization.phoneInvalid;
   if (parsePlace(values.place) === undefined) errors.place = t.organization.issuePlaceInvalid;
   if (values.documentNumber.trim() === '') errors.documentNumber = t.form.required;
   return errors;
@@ -171,7 +172,7 @@ function AwardForm({ events }: { events: OrganizationEvent[] }): ReactElement {
       await issueAward(eventId, {
         iin: normalizeIin(current.iin),
         fullName: current.fullName.trim(),
-        phone: current.phone.trim(),
+        phone: toApiPhone(current.phone),
         type: current.type,
         place: parsePlace(current.place) ?? null,
         documentNumber: current.documentNumber.trim(),
@@ -237,14 +238,13 @@ function AwardForm({ events }: { events: OrganizationEvent[] }): ReactElement {
         autoComplete="off"
         required
       />
-      <FormField
+      <PhoneField
         id={fieldId('phone')}
         label={t.organization.issuePhone}
         hint={t.organization.issuePhoneHint}
         error={fieldErrors.phone}
         value={values.phone}
-        onChange={setText('phone')}
-        type="tel"
+        onChange={(phone) => setValues((current) => ({ ...current, phone }))}
         autoComplete="off"
         required
       />

@@ -458,7 +458,7 @@ describe('OrganizationPage: issue an award', () => {
     expect(organizationApi.createAward).toHaveBeenCalledWith(event.id, {
       iin: '080101500125',
       fullName: 'Петров Пётр',
-      phone: '+7 701 234 56 78',
+      phone: '+77012345678',
       type: 'diploma',
       place: 2,
       documentNumber: 'DOC-77',
@@ -482,6 +482,34 @@ describe('OrganizationPage: issue an award', () => {
 
     await screen.findByText('Награда выдана');
     expect(vi.mocked(organizationApi.createAward).mock.calls[0][1]).toMatchObject({ place: null });
+  });
+
+  it.each(['87011234567', '+77011234567', '7011234567'])(
+    'shows the phone %s as +7 701 123 45 67 and sends +77011234567',
+    async (phone) => {
+      vi.mocked(organizationApi.createAward).mockResolvedValue(makeOrgAward());
+      renderOrg();
+      await fillAward();
+      change('Телефон участника', phone);
+      expect(screen.getByLabelText('Телефон участника')).toHaveValue('+7 701 123 45 67');
+      submit();
+
+      await screen.findByText('Награда выдана');
+      expect(vi.mocked(organizationApi.createAward).mock.calls[0][1]).toMatchObject({ phone: '+77011234567' });
+      expect(screen.getByLabelText('Телефон участника')).toHaveValue('');
+    },
+  );
+
+  it('does not send an incomplete phone', async () => {
+    renderOrg();
+    await fillAward();
+    change('Телефон участника', '8701123456');
+    expect(screen.getByLabelText('Телефон участника')).toHaveValue('+7 701 123 45 6');
+    submit();
+
+    expect(screen.getByLabelText('Телефон участника')).toHaveAccessibleDescription(/Проверьте номер телефона/);
+    expect(screen.getByLabelText('Телефон участника')).toHaveFocus();
+    expect(organizationApi.createAward).not.toHaveBeenCalled();
   });
 
   it('checks the fields before sending', async () => {

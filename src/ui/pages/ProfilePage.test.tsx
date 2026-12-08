@@ -223,7 +223,7 @@ describe('ProfilePage', () => {
       vi.mocked(awardsApi.getMyAwards).mockResolvedValue({ awards: [makeAward()] });
       const router = renderProfile();
       await screen.findByRole('list', { name: 'Список наград' });
-      fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'ҚАЗ' }));
 
       expect(JSON.stringify(router.state.location.state ?? null)).not.toContain(STUDENT_NAME);
       for (let i = 0; i < localStorage.length; i += 1) {
@@ -239,7 +239,7 @@ describe('ProfilePage', () => {
       renderProfile();
       await screen.findByRole('list', { name: 'Список наград' });
 
-      fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'ҚАЗ' }));
 
       expect(screen.getByRole('heading', { level: 1, name: kk.awards.title })).toBeInTheDocument();
       expect(screen.getByText(STUDENT_NAME)).toBeInTheDocument();

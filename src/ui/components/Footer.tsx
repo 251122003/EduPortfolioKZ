@@ -13,7 +13,7 @@ interface FooterProps {
 export function Footer({ language, onLanguageChange }: FooterProps): ReactElement {
   const t = useT();
   return (
-    <footer className="border-t border-ink/10 bg-white">
+    <footer className="border-t border-ink/10 bg-white print:hidden">
       <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 text-sm text-ink/70 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2 sm:max-w-xl">
           <p>{t.footer.about}</p>

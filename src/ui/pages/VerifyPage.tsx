@@ -6,7 +6,7 @@ import { errorText, getT, useT } from '../../i18n';
 import type { VerificationResponse } from '../../types/api';
 import { PageTitle } from '../components/PageTitle';
 import { VerifyAwardCard } from '../components/VerifyAwardCard';
-import { formatTimestampDate } from '../format';
+import { formatDate, formatTimestampDate } from '../format';
 
 type LoadState =
   | { token: string; kind: 'done'; data: VerificationResponse }
@@ -28,11 +28,27 @@ function failureText(code: string): string {
   }
 }
 
+/** Today as DD.MM.YYYY in the local time zone. */
+function today(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return formatDate(`${now.getFullYear()}-${month}-${day}`);
+}
+
 /** Public page of a share link (UC-3, FR-17): no sign-in, no IIN, phone or ids. */
 export function VerifyPage(): ReactElement {
   const t = useT();
   const { token = '' } = useParams();
   const [state, setState] = useState<LoadState | null>(null);
+  const [printDate, setPrintDate] = useState(today);
+
+  // Ctrl+P skips the button, so the date of the printed sheet is refreshed right before printing.
+  useEffect(() => {
+    const refresh = (): void => setPrintDate(today());
+    window.addEventListener('beforeprint', refresh);
+    return () => window.removeEventListener('beforeprint', refresh);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,7 +85,14 @@ export function VerifyPage(): ReactElement {
     const { data } = current;
     body = (
       <div className="space-y-6">
-        <div className="space-y-1 rounded-xl bg-white p-5 shadow-sm">
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="min-h-11 rounded-lg border border-primary px-5 py-2 font-medium text-primary hover:bg-primary/5 print:hidden"
+        >
+          {t.verify.print}
+        </button>
+        <div className="space-y-1 rounded-xl bg-white p-5 shadow-sm print:border print:border-ink/40 print:shadow-none">
           <p className="text-xs uppercase tracking-wide text-ink/70">{t.verify.student}</p>
           <p className="text-lg font-semibold">{data.studentName}</p>
           <p className="text-sm text-ink/70">{t.verify.validUntil(formatTimestampDate(data.expiresAt))}</p>
@@ -86,6 +109,12 @@ export function VerifyPage(): ReactElement {
             ))}
           </ul>
         )}
+        {/* Only on paper: the address lets the reader of the sheet check it again (FE-29). */}
+        <footer className="hidden break-inside-avoid text-sm print:block">
+          <p className="font-medium">{t.verify.printedIn}</p>
+          <p className="break-all">{window.location.href}</p>
+          <p>{t.verify.printedOn(printDate)}</p>
+        </footer>
       </div>
     );
   }

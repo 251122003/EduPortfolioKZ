@@ -321,6 +321,7 @@ export const ru = {
     copyFailed: 'Не удалось скопировать. Выделите ссылку и скопируйте вручную',
     qrAlt: 'QR-код ссылки',
     qrFailed: 'Не удалось построить QR-код. Ссылкой можно поделиться и без него',
+    downloadQr: 'Скачать QR',
     done: 'Готово',
     validUntil: (date: string): string => `Действует до ${date}`,
     linksTitle: 'Мои ссылки',
@@ -352,6 +353,9 @@ export const ru = {
     notFound: 'Ссылка не найдена',
     gone: 'Ссылка больше не действует',
     tooMany: 'Слишком много запросов, попробуйте позже',
+    print: 'Печать',
+    printedIn: 'Проверено в EduPortfolio KZ',
+    printedOn: (date: string): string => `Дата печати: ${date}`,
   },
   // FE-28: public page of a verified organization.
   publicOrganization: {

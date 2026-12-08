@@ -33,7 +33,7 @@ export function Header({
 }: HeaderProps): ReactElement {
   const t = useT();
   return (
-    <header className="border-b border-ink/10 bg-white">
+    <header className="border-b border-ink/10 bg-white print:hidden">
       {/* Phones: logo and language on the first row, navigation on the second. From 640 px: one row. */}
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4">
         <Link to="/" className="text-lg font-bold text-primary">

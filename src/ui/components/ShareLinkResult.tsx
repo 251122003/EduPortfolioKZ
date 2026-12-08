@@ -89,7 +89,19 @@ export function ShareLinkResult({ url, expiresAt, onDone }: ShareLinkResultProps
       {qr === 'failed' ? (
         <p className="text-sm text-ink/70">{t.share.qrFailed}</p>
       ) : (
-        qr !== null && <img src={qr} alt={t.share.qrAlt} width={240} height={240} className="max-w-full" />
+        qr !== null && (
+          <div className="flex flex-col items-start gap-3">
+            <img src={qr} alt={t.share.qrAlt} width={240} height={240} className="max-w-full" />
+            {/* A fixed name: no token and no student data in the file name. */}
+            <a
+              href={qr}
+              download="eduportfolio-qr.png"
+              className="inline-flex min-h-11 items-center rounded-lg border border-primary px-5 py-2 font-medium text-primary hover:bg-primary/5"
+            >
+              {t.share.downloadQr}
+            </a>
+          </div>
+        )
       )}
       <button
         type="button"

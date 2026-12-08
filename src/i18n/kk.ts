@@ -318,6 +318,7 @@ export const kk: Messages = {
     copyFailed: 'Көшіру мүмкін болмады. Сілтемені белгілеп, қолмен көшіріңіз',
     qrAlt: 'Сілтеменің QR-коды',
     qrFailed: 'QR-кодты жасау мүмкін болмады. Сілтемемен онсыз да бөлісуге болады',
+    downloadQr: 'QR-кодты жүктеп алу',
     done: 'Дайын',
     validUntil: (date: string): string => `${date} дейін жарамды`,
     linksTitle: 'Менің сілтемелерім',
@@ -349,6 +350,9 @@ export const kk: Messages = {
     notFound: 'Сілтеме табылмады',
     gone: 'Сілтеме енді жарамсыз',
     tooMany: 'Сұраулар тым көп, кейінірек қайталап көріңіз',
+    print: 'Басып шығару',
+    printedIn: 'EduPortfolio KZ жүйесінде тексерілді',
+    printedOn: (date: string): string => `Басып шығарылған күні: ${date}`,
   },
   // FE-28: public page of a verified organization.
   publicOrganization: {

@@ -135,6 +135,10 @@ describe('ShareLinksContainer on /me', () => {
     expect(within(result).getByText('Действует до 01.05.2025')).toBeInTheDocument();
     expect(await within(result).findByRole('img', { name: 'QR-код ссылки' })).toHaveAttribute('src', QR);
     expect(toDataURL).toHaveBeenCalledWith(URL_, expect.any(Object));
+    // The QR image can be saved as a PNG file with a fixed name (no token in it).
+    const download = within(result).getByRole('link', { name: 'Скачать QR' });
+    expect(download).toHaveAttribute('download', 'eduportfolio-qr.png');
+    expect(download.getAttribute('href')).toMatch(/^data:image\/png/);
     // The list is loaded again after the link is made; the form is reset.
     await waitFor(() => expect(shareLinksApi.listShareLinks).toHaveBeenCalledTimes(2));
     expect(activeCheckbox()).not.toBeChecked();
@@ -224,6 +228,20 @@ describe('ShareLinksContainer on /me', () => {
     expect(await screen.findByText(/Не удалось построить QR-код/)).toBeInTheDocument();
     expect(screen.getByLabelText('Ссылка')).toHaveValue(URL_);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Скачать QR' })).not.toBeInTheDocument();
+  });
+
+  it('shows no "Скачать QR" while the QR code is being built', async () => {
+    vi.mocked(toDataURL).mockImplementation(() => new Promise(() => undefined));
+    vi.mocked(shareLinksApi.createShareLink).mockResolvedValue(created);
+    renderProfile();
+    await findForm();
+
+    fireEvent.click(activeCheckbox());
+    fireEvent.click(screen.getByRole('button', { name: 'Создать ссылку' }));
+
+    await screen.findByRole('region', { name: 'Ссылка создана' });
+    expect(screen.queryByRole('link', { name: 'Скачать QR' })).not.toBeInTheDocument();
   });
 
   it('asks to choose an award and sends nothing', async () => {

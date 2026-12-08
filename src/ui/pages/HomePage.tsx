@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { FactOfWeek } from '../containers/FactOfWeek';
 import { FaqSection } from '../components/FaqSection';
 import { HeroIllustration } from '../components/HeroIllustration';
 import { UpcomingEventsContainer } from '../containers/UpcomingEventsContainer';
@@ -75,7 +76,7 @@ export function HomePage(): ReactElement {
 
       <VerifiedOrganizationsContainer />
 
-      {/* BE-34: <FactOfWeek /> in block "Знаете ли вы?" */}
+      <FactOfWeek />
 
       <FaqSection />
     </div>

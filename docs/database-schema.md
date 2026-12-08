@@ -31,6 +31,7 @@ Two links are intentionally not foreign keys:
 | `otp_status` | `issued`, `verified`, `expired`, `locked` |
 | `ai_flag_status` | `open`, `confirmed`, `dismissed` |
 | `ai_job_status` | `queued`, `running`, `done`, `failed` |
+| `fact_theme` | `history`, `science`, `world`, `kazakhstan`, `school`, `university`, `books` |
 
 ## 3. Entities and attributes
 
@@ -216,6 +217,21 @@ Queue of background review jobs: one per create and one per edit of an award (FR
 | `created_at` | `TIMESTAMPTZ` |  | NOT NULL, DEFAULT now() | Queued time |
 | `finished_at` | `TIMESTAMPTZ` |  | NULL | When the job ended as `done` or `failed` |
 
+### `facts`
+
+Facts of the week for the home page (BE-34). Not linked to any other table; no personal data. Never deleted: the admin sets `active = false`.
+
+| Column | Type | Key | Constraints | Description |
+|---|---|---|---|---|
+| `id` | `UUID` | PK | DEFAULT uuidv7() | Fact identifier |
+| `text_ru` | `VARCHAR(500)` |  | NOT NULL, CHECK (1–500 characters after trim) | Text in Russian |
+| `text_kk` | `VARCHAR(500)` |  | NOT NULL, CHECK (1–500 characters after trim) | Text in Kazakh |
+| `source_name` | `VARCHAR(100)` |  | NOT NULL, CHECK (1–100 characters after trim) | Name of the source |
+| `source_url` | `VARCHAR(2048)` |  | NOT NULL, CHECK (source_url LIKE 'https://%') | Link to the source, https only |
+| `theme` | `fact_theme` |  | NOT NULL | Theme; the client picks the icon by it |
+| `active` | `BOOLEAN` |  | NOT NULL, DEFAULT true | Shown in the weekly rotation |
+| `created_at` | `TIMESTAMPTZ` |  | NOT NULL, DEFAULT now() | Creation time; rotation order |
+
 ### CHECK constraints added by hand
 
 Prisma cannot declare `CHECK` constraints. They are added to the first migration (`npx prisma migrate dev --create-only --name init`, then edit `migration.sql`, then apply):
@@ -231,6 +247,15 @@ ALTER TABLE share_links     ADD CONSTRAINT share_links_expiry_after       CHECK 
 ALTER TABLE otp_codes       ADD CONSTRAINT otp_attempts_range             CHECK (attempts BETWEEN 0 AND 5);
 ALTER TABLE ai_flags        ADD CONSTRAINT ai_flags_score_range           CHECK (score BETWEEN 0 AND 1);
 ALTER TABLE ai_jobs         ADD CONSTRAINT ai_jobs_attempts_nonnegative   CHECK (attempts >= 0);
+```
+
+Migration `add_facts` (BE-34) adds, in the same way:
+
+```sql
+ALTER TABLE facts ADD CONSTRAINT facts_text_ru_length     CHECK (length(btrim(text_ru)) BETWEEN 1 AND 500);
+ALTER TABLE facts ADD CONSTRAINT facts_text_kk_length     CHECK (length(btrim(text_kk)) BETWEEN 1 AND 500);
+ALTER TABLE facts ADD CONSTRAINT facts_source_name_length CHECK (length(btrim(source_name)) BETWEEN 1 AND 100);
+ALTER TABLE facts ADD CONSTRAINT facts_source_url_https   CHECK (source_url LIKE 'https://%');
 ```
 
 ## 4. Relationships, cardinality and referential integrity
@@ -335,6 +360,7 @@ PostgreSQL creates indexes automatically for primary keys and `UNIQUE` constrain
 | `otp_codes` | `(phone_hash, created_at)` | Rate limit "3 codes per hour per phone" and latest code lookup |
 | `audit_log` | `(entity, entity_id, created_at)`, `(actor_id)` | History of one record in time order; actions of one user |
 | `ai_flags` | `(award_id)`, `(status, created_at)`, `(reviewed_by)` | Flags of an award; admin queue of open flags |
+| `facts` | `(active, created_at, id)` | The weekly rotation reads active facts in `created_at, id` order |
 | `ai_jobs` | `(award_id)`, `(status, run_after)` | Jobs of an award (FK); the worker picks `queued` jobs whose `run_after` has passed |
 
 Deliberately **not** indexed: a lone `status` column such as `awards.status` or `students.status`. It has two or three values, so the planner would not use the index, and each extra index slows the bursts of award entry. `created_at` is indexed only as the second column of composite indexes, where it supports "oldest first" ordering.

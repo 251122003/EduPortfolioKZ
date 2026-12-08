@@ -18,6 +18,11 @@ vi.mock('../../api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+// The fact block is tested in FactOfWeek.test.tsx; here there is no active fact (204).
+vi.mock('../../api/facts', () => ({
+  getCurrentFact: () => Promise.resolve(undefined),
+}));
+
 vi.mock('../../api/announcements', () => ({
   getAnnouncements: vi.fn(),
 }));

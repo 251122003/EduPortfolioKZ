@@ -6,11 +6,16 @@ import {
   CERTIFICATE_LINK_DAYS,
   certificateFileName,
 } from './award-certificate.service.js';
-import { renderAwardCertificate } from './certificate/certificate-pdf.js';
 import type { CertificateAwardRow, StudentAwardsRepository } from './student-awards.repository.js';
 
-vi.mock('./certificate/certificate-pdf.js', () => ({
-  renderAwardCertificate: vi.fn(),
+// The renderer is replaced by a mock created in vi.hoisted, so the test holds the mock itself and
+// does not read it back through an import. Reading it back failed on Windows when the shell's cwd
+// had a lowercase drive letter (c:/ vs C:/): the import and the mock got different module ids,
+// and the spec saw the real renderer.
+const { renderMock } = vi.hoisted(() => ({ renderMock: vi.fn() }));
+
+vi.mock(import('./certificate/certificate-pdf.js'), () => ({
+  renderAwardCertificate: renderMock,
 }));
 
 const IIN = '070101234567';
@@ -55,7 +60,7 @@ describe('AwardCertificateService', () => {
     shareLinks as unknown as ShareLinksService,
     () => NOW,
   );
-  const render = vi.mocked(renderAwardCertificate);
+  const render = renderMock;
 
   beforeEach(() => {
     vi.clearAllMocks();

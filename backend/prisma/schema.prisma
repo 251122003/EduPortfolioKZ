@@ -125,6 +125,18 @@ enum AiJobStatus {
   @@map("ai_job_status")
 }
 
+enum FactTheme {
+  history
+  science
+  world
+  kazakhstan
+  school
+  university
+  books
+
+  @@map("fact_theme")
+}
+
 // ---------- Identity ----------
 
 // All primary keys use uuidv7() (built into PostgreSQL 18): time-ordered UUIDs,
@@ -401,4 +413,23 @@ model AiJob {
   @@index([awardId])
   @@index([status, runAfter])
   @@map("ai_jobs")
+}
+
+// ---------- Content ----------
+
+// BE-34: "Fact of the week" on the home page. The admin adds and edits facts;
+// GET /facts/current picks one active fact by the ISO week number.
+// Plus in migration.sql: CHECK on text lengths and an https-only source_url.
+model Fact {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  textRu     String    @map("text_ru") @db.VarChar(500)
+  textKk     String    @map("text_kk") @db.VarChar(500)
+  sourceName String    @map("source_name") @db.VarChar(100)
+  sourceUrl  String    @map("source_url") @db.VarChar(2048)
+  theme      FactTheme
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([active, createdAt, id])
+  @@map("facts")
 }

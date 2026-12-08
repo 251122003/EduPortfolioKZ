@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { subjectText, useT } from '../../i18n';
 import type { StudentAward } from '../../types/api';
 import { awardTitle, formatDate } from '../format';
@@ -6,10 +6,12 @@ import { Detail, StatusBadge } from './AwardParts';
 
 interface AwardCardProps {
   award: StudentAward;
+  /** Buttons under the details, e.g. "Download PDF". */
+  actions?: ReactNode;
 }
 
 /** One award of the student. Revoked awards are muted and show the reason when there is one. */
-export function AwardCard({ award }: AwardCardProps): ReactElement {
+export function AwardCard({ award, actions }: AwardCardProps): ReactElement {
   const t = useT();
   const revoked = award.status === 'revoked';
   const titleId = `award-${award.id}-title`;
@@ -38,6 +40,7 @@ export function AwardCard({ award }: AwardCardProps): ReactElement {
           </div>
         )}
       </dl>
+      {actions !== undefined && <div className="mt-4">{actions}</div>}
     </article>
   );
 }

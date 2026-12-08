@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, request } from './http';
+import { ApiError, request, requestBlob } from './http';
 
 function mockFetch(response: Response): ReturnType<typeof vi.fn> {
   const fn = vi.fn().mockResolvedValue(response);
@@ -67,5 +67,40 @@ describe('request', () => {
   it('uses NETWORK_ERROR when fetch fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(request('/auth/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+  });
+});
+
+describe('requestBlob', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns the body as a Blob with the file name from Content-Disposition', async () => {
+    const fetchFn = mockFetch(
+      new Response('%PDF-1.3', {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="EduPortfolio-DOC-1.pdf"',
+        },
+      }),
+    );
+    const file = await requestBlob('/me/awards/a-1/certificate.pdf');
+
+    expect(fetchFn).toHaveBeenCalledWith(
+      '/api/me/awards/a-1/certificate.pdf',
+      expect.objectContaining({ credentials: 'same-origin' }),
+    );
+    expect(file.fileName).toBe('EduPortfolio-DOC-1.pdf');
+    await expect(file.blob.text()).resolves.toBe('%PDF-1.3');
+  });
+
+  it('gives a null file name when the header is missing', async () => {
+    mockFetch(new Response('x'));
+    await expect(requestBlob('/file')).resolves.toMatchObject({ fileName: null });
+  });
+
+  it('throws ApiError from a JSON error body', async () => {
+    mockFetch(Response.json({ error: { code: 'AWARD_REVOKED', message: 'Revoked' } }, { status: 409 }));
+    await expect(requestBlob('/file')).rejects.toMatchObject({ status: 409, code: 'AWARD_REVOKED' });
   });
 });

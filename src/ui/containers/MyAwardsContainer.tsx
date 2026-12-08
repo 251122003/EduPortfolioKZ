@@ -3,6 +3,7 @@ import { errorText, useT } from '../../i18n';
 import { useAwardsStore } from '../../stores/awardsStore';
 import { AwardCard } from '../components/AwardCard';
 import { AwardsSummary } from '../components/AwardsSummary';
+import { DownloadCertificateButton } from './DownloadCertificateButton';
 
 /** Loads the student's awards and shows loading, error, empty or the list. */
 export function MyAwardsContainer(): ReactElement {
@@ -61,7 +62,11 @@ export function MyAwardsContainer(): ReactElement {
       <ul aria-label={t.awards.listLabel} className="space-y-4">
         {awards.map((award) => (
           <li key={award.id}>
-            <AwardCard award={award} />
+            <AwardCard
+              award={award}
+              // BE-33: a revoked award gets no confirmation PDF (the server answers 409).
+              actions={award.status === 'revoked' ? undefined : <DownloadCertificateButton awardId={award.id} />}
+            />
           </li>
         ))}
       </ul>

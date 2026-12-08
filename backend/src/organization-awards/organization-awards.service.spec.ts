@@ -8,6 +8,7 @@ import type { DbClient, TransactionRunner } from '../prisma/transaction-runner.j
 import type { CreateAwardInput } from './organization-awards.contracts.js';
 import type {
   AwardForUpdateRow,
+  EventRow,
   OrganizationAwardRow,
   OrganizationAwardsRepository,
 } from './organization-awards.repository.js';
@@ -26,6 +27,38 @@ const input: CreateAwardInput = {
   place: 1,
   documentNumber: 'DOC-1',
 };
+
+/** An event row as the repository returns it; without overrides, an event that is not announced. */
+function eventRow(overrides: Partial<EventRow> = {}): EventRow {
+  return {
+    id: 'event-1',
+    title: 'Olympiad',
+    eventDate: new Date('2026-10-15'),
+    level: 'regional',
+    subject: 'mathematics',
+    description: null,
+    registrationUrl: null,
+    registrationDeadline: null,
+    showInAnnouncements: false,
+    ...overrides,
+  };
+}
+
+/** The four announcement fields of an event created without them. */
+const notAnnounced = {
+  description: null,
+  registrationUrl: null,
+  registrationDeadline: null,
+  showInAnnouncements: false,
+} as const;
+
+/** The same in an event/create audit entry: only whether the text fields were filled in. */
+const notAnnouncedAudit = {
+  hasDescription: false,
+  hasRegistrationUrl: false,
+  registrationDeadline: null,
+  showInAnnouncements: false,
+} as const;
 
 const awardRow: OrganizationAwardRow = {
   id: 'award-1',
@@ -167,14 +200,8 @@ describe('OrganizationAwardsService', () => {
   });
 
   describe('createEvent', () => {
-    it('creates the event for the own organization and writes the audit log', async () => {
-      repository.createEvent.mockResolvedValue({
-        id: 'event-1',
-        title: 'Olympiad',
-        eventDate: new Date('2026-10-15'),
-        level: 'regional',
-        subject: 'mathematics',
-      });
+    it('creates an event from the four old fields: announcement fields are null and false', async () => {
+      repository.createEvent.mockResolvedValue(eventRow());
 
       await expect(
         service.createEvent('user-1', {
@@ -182,13 +209,15 @@ describe('OrganizationAwardsService', () => {
           date: '2026-10-15',
           level: 'regional',
           subject: 'mathematics',
+          showInAnnouncements: false,
         }),
-      ).resolves.toEqual({
+      ).resolves.toStrictEqual({
         id: 'event-1',
         title: 'Olympiad',
         date: '2026-10-15',
         level: 'regional',
         subject: 'mathematics',
+        ...notAnnounced,
       });
       expect(repository.createEvent).toHaveBeenCalledWith(
         {
@@ -197,32 +226,97 @@ describe('OrganizationAwardsService', () => {
           eventDate: new Date('2026-10-15T00:00:00.000Z'),
           level: 'regional',
           subject: 'mathematics',
+          ...notAnnounced,
         },
         db,
       );
       expect(audit.record).toHaveBeenCalledWith(
-        expect.objectContaining({
+        {
           actorId: 'user-1',
           entity: 'event',
           entityId: 'event-1',
           action: 'create',
-        }),
+          after: {
+            title: 'Olympiad',
+            date: '2026-10-15',
+            level: 'regional',
+            subject: 'mathematics',
+            ...notAnnouncedAudit,
+          },
+        },
         db,
       );
     });
-  });
 
-  it('lists the own events with dates as YYYY-MM-DD', async () => {
-    repository.listEvents.mockResolvedValue([
-      {
+    it('saves the announcement fields and returns the deadline as YYYY-MM-DD', async () => {
+      const announced = {
+        description: 'City round',
+        registrationUrl: 'https://olymp.kz/register',
+        showInAnnouncements: true,
+      };
+      repository.createEvent.mockResolvedValue(
+        eventRow({ ...announced, registrationDeadline: new Date('2026-10-01') }),
+      );
+
+      const event = await service.createEvent('user-1', {
+        title: 'Olympiad',
+        date: '2026-10-15',
+        level: 'regional',
+        subject: 'mathematics',
+        ...announced,
+        registrationDeadline: '2026-10-01',
+      });
+
+      expect(repository.createEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ...announced,
+          registrationDeadline: new Date('2026-10-01T00:00:00.000Z'),
+        }),
+        db,
+      );
+      expect(event).toStrictEqual({
         id: 'event-1',
         title: 'Olympiad',
-        eventDate: new Date('2026-10-15'),
-        level: 'school',
-        subject: 'physics',
-      },
+        date: '2026-10-15',
+        level: 'regional',
+        subject: 'mathematics',
+        ...announced,
+        registrationDeadline: '2026-10-01',
+      });
+      // The audit entry says the text fields were filled in, without their values.
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          after: {
+            title: 'Olympiad',
+            date: '2026-10-15',
+            level: 'regional',
+            subject: 'mathematics',
+            hasDescription: true,
+            hasRegistrationUrl: true,
+            registrationDeadline: '2026-10-01',
+            showInAnnouncements: true,
+          },
+        }),
+        db,
+      );
+      const audited = JSON.stringify(audit.record.mock.calls);
+      expect(audited).not.toContain('City round');
+      expect(audited).not.toContain('olymp.kz');
+    });
+  });
+
+  it('lists the own events with dates as YYYY-MM-DD; an old event has null and false', async () => {
+    repository.listEvents.mockResolvedValue([
+      eventRow({ level: 'school', subject: 'physics' }),
+      eventRow({
+        id: 'event-2',
+        description: 'City round',
+        registrationUrl: 'https://olymp.kz/register',
+        registrationDeadline: new Date('2026-10-01'),
+        showInAnnouncements: true,
+      }),
     ]);
-    await expect(service.listEvents('user-1')).resolves.toEqual({
+    await expect(service.listEvents('user-1')).resolves.toStrictEqual({
       events: [
         {
           id: 'event-1',
@@ -230,6 +324,18 @@ describe('OrganizationAwardsService', () => {
           date: '2026-10-15',
           level: 'school',
           subject: 'physics',
+          ...notAnnounced,
+        },
+        {
+          id: 'event-2',
+          title: 'Olympiad',
+          date: '2026-10-15',
+          level: 'regional',
+          subject: 'mathematics',
+          description: 'City round',
+          registrationUrl: 'https://olymp.kz/register',
+          registrationDeadline: '2026-10-01',
+          showInAnnouncements: true,
         },
       ],
     });
@@ -416,16 +522,11 @@ describe('OrganizationAwardsService', () => {
     });
 
     it('moves the award to a new event with the new title and the same date, level, subject', async () => {
-      repository.createEvent.mockResolvedValue({
-        id: 'event-2',
-        title: 'Olympiad 2',
-        eventDate: new Date('2026-10-15'),
-        level: 'regional',
-        subject: 'mathematics',
-      });
+      repository.createEvent.mockResolvedValue(eventRow({ id: 'event-2', title: 'Olympiad 2' }));
 
       await service.updateAward('user-1', 'award-1', { eventTitle: 'Olympiad 2' });
 
+      // The copy is never announced, whatever the original event has.
       expect(repository.createEvent).toHaveBeenCalledWith(
         {
           organizationId: 'org-1',
@@ -433,6 +534,7 @@ describe('OrganizationAwardsService', () => {
           eventDate: new Date('2026-10-15'),
           level: 'regional',
           subject: 'mathematics',
+          ...notAnnounced,
         },
         db,
       );
@@ -448,6 +550,7 @@ describe('OrganizationAwardsService', () => {
             date: '2026-10-15',
             level: 'regional',
             subject: 'mathematics',
+            ...notAnnouncedAudit,
           },
         },
         {

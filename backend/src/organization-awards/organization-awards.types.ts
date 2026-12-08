@@ -13,9 +13,20 @@ export interface CreateEventRequest {
   date: string;
   level: EventLevelName;
   subject: string;
+  /** Optional announcement text, 1–2000 characters after trimming. */
+  description?: string | undefined;
+  /** Optional registration link: absolute https:// URL with a host, up to 2048 characters. */
+  registrationUrl?: string | undefined;
+  /** Optional registration deadline as YYYY-MM-DD. */
+  registrationDeadline?: string | undefined;
+  /** Show the event in the public announcements; false when absent. */
+  showInAnnouncements?: boolean | undefined;
 }
 
-/** One event of the signed-in organization: 201 from POST /events, item of GET /events. */
+/**
+ * One event of the signed-in organization: 201 from POST /events, item of GET /events.
+ * Events created without the announcement fields have null, null, null and false.
+ */
 export interface OrganizationEvent {
   id: string;
   title: string;
@@ -23,6 +34,33 @@ export interface OrganizationEvent {
   date: string;
   level: EventLevelName;
   subject: string;
+  description: string | null;
+  registrationUrl: string | null;
+  /** Registration deadline as YYYY-MM-DD, or null. */
+  registrationDeadline: string | null;
+  showInAnnouncements: boolean;
+}
+
+/**
+ * One item of the public GET /announcements (BE-32): an announced event dated after today
+ * (Asia/Almaty) of an organization that is verified now. Dates are YYYY-MM-DD; absent optional
+ * values are null.
+ */
+export interface EventAnnouncement {
+  id: string;
+  title: string;
+  date: string;
+  level: EventLevelName;
+  subject: string;
+  description: string | null;
+  registrationUrl: string | null;
+  registrationDeadline: string | null;
+  organization: { name: string };
+}
+
+/** 200 from GET /announcements. Nearest event first; no limit. */
+export interface AnnouncementsResponse {
+  announcements: EventAnnouncement[];
 }
 
 /** 200 from GET /events. Newest event date first. */

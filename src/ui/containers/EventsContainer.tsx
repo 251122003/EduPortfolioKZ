@@ -4,8 +4,16 @@ import { validationFields } from '../../api/validationFields';
 import { errorText, getT, subjectText, useT } from '../../i18n';
 import { useEventsStore } from '../../stores/eventsStore';
 import type { CreateEventRequest, EventLevelName } from '../../types/api';
+import { isHttpsRegistrationUrl, MAX_REGISTRATION_URL } from '../../validation/registrationUrl';
 import { formatDate } from '../format';
-import { FormAlert, FormField, SelectField, SubmitButton } from '../components/FormField';
+import {
+  CheckboxField,
+  FormAlert,
+  FormField,
+  SelectField,
+  SubmitButton,
+  TextAreaField,
+} from '../components/FormField';
 
 /** Errors that a retry cannot fix: the role or the organization status is wrong. */
 function noRetryText(): Partial<Record<string, string>> {
@@ -22,11 +30,44 @@ function levelOptions(): { value: EventLevelName; label: string }[] {
   return levels.map((level) => ({ value: level, label: t.awards.levels[level] }));
 }
 
-type EventField = keyof CreateEventRequest;
+/** What the form holds; the announcement fields (BE-32) are optional and empty by default. */
+interface EventFormValues {
+  title: string;
+  date: string;
+  level: EventLevelName;
+  subject: string;
+  description: string;
+  registrationUrl: string;
+  registrationDeadline: string;
+  showInAnnouncements: boolean;
+}
+
+type EventField = keyof EventFormValues;
+type TextField = Exclude<EventField, 'level' | 'showInAnnouncements'>;
 type FieldErrors = Partial<Record<EventField, string>>;
 
-const fieldOrder: EventField[] = ['title', 'date', 'level', 'subject'];
-const emptyValues: CreateEventRequest = { title: '', date: '', level: 'school', subject: '' };
+const MAX_DESCRIPTION = 2000;
+
+const fieldOrder: EventField[] = [
+  'title',
+  'date',
+  'level',
+  'subject',
+  'description',
+  'registrationUrl',
+  'registrationDeadline',
+  'showInAnnouncements',
+];
+const emptyValues: EventFormValues = {
+  title: '',
+  date: '',
+  level: 'school',
+  subject: '',
+  description: '',
+  registrationUrl: '',
+  registrationDeadline: '',
+  showInAnnouncements: false,
+};
 
 const fieldId = (field: EventField): string => `event-${field}`;
 
@@ -34,13 +75,36 @@ function isEventField(name: string): name is EventField {
   return fieldOrder.some((field) => field === name);
 }
 
-function validate(values: CreateEventRequest): FieldErrors {
+function validate(values: EventFormValues): FieldErrors {
   const t = getT();
   const errors: FieldErrors = {};
   if (values.title.trim() === '') errors.title = t.form.required;
   if (values.date === '') errors.date = t.form.required;
   if (values.subject.trim() === '') errors.subject = t.form.required;
+  const url = values.registrationUrl.trim();
+  if (url !== '' && !isHttpsRegistrationUrl(url)) errors.registrationUrl = t.organization.registrationUrlInvalid;
   return errors;
+}
+
+/**
+ * The POST /events body. Empty optional fields are left out, and showInAnnouncements is sent only
+ * when the box is ticked, so a form with only the four old fields sends the same body as before.
+ * A description or a link without the box is saved but not announced.
+ */
+function toRequest(values: EventFormValues): CreateEventRequest {
+  const body: CreateEventRequest = {
+    title: values.title.trim(),
+    date: values.date,
+    level: values.level,
+    subject: values.subject.trim(),
+  };
+  const description = values.description.trim();
+  if (description !== '') body.description = description;
+  const registrationUrl = values.registrationUrl.trim();
+  if (registrationUrl !== '') body.registrationUrl = registrationUrl;
+  if (values.registrationDeadline !== '') body.registrationDeadline = values.registrationDeadline;
+  if (values.showInAnnouncements) body.showInAnnouncements = true;
+  return body;
 }
 
 function focusFirst(errors: FieldErrors): boolean {
@@ -129,7 +193,7 @@ function EventsList(): ReactElement {
 function CreateEventForm(): ReactElement {
   const t = useT();
   const createEvent = useEventsStore((state) => state.createEvent);
-  const [values, setValues] = useState<CreateEventRequest>(emptyValues);
+  const [values, setValues] = useState<EventFormValues>(emptyValues);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -137,7 +201,7 @@ function CreateEventForm(): ReactElement {
   // Blocks a second submit before React re-renders the disabled button.
   const inFlight = useRef(false);
 
-  function setText(field: Exclude<EventField, 'level'>) {
+  function setText(field: TextField) {
     return (event: { target: { value: string } }): void => {
       setValues((current) => ({ ...current, [field]: event.target.value }));
     };
@@ -156,12 +220,8 @@ function CreateEventForm(): ReactElement {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      await createEvent({
-        title: values.title.trim(),
-        date: values.date,
-        level: values.level,
-        subject: values.subject.trim(),
-      });
+      await createEvent(toRequest(values));
+      // Clears the announcement fields and unticks the box, so the next event is not announced by accident.
       setValues(emptyValues);
       setSuccess(true);
     } catch (error) {
@@ -234,6 +294,48 @@ function CreateEventForm(): ReactElement {
         maxLength={100}
         required
       />
+      <fieldset className="space-y-4 border-t border-ink/10 pt-4">
+        <legend className="text-sm font-semibold text-ink">{t.organization.announcementLegend}</legend>
+        <TextAreaField
+          id={fieldId('description')}
+          label={t.organization.eventDescription}
+          error={fieldErrors.description}
+          value={values.description}
+          onChange={setText('description')}
+          maxLength={MAX_DESCRIPTION}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id={fieldId('registrationUrl')}
+            label={t.organization.registrationUrl}
+            hint={t.organization.registrationUrlHint}
+            error={fieldErrors.registrationUrl}
+            value={values.registrationUrl}
+            onChange={setText('registrationUrl')}
+            type="url"
+            inputMode="url"
+            maxLength={MAX_REGISTRATION_URL}
+          />
+          <FormField
+            id={fieldId('registrationDeadline')}
+            label={t.organization.registrationDeadline}
+            error={fieldErrors.registrationDeadline}
+            value={values.registrationDeadline}
+            onChange={setText('registrationDeadline')}
+            type="date"
+          />
+        </div>
+        <CheckboxField
+          id={fieldId('showInAnnouncements')}
+          label={t.organization.showInAnnouncements}
+          error={fieldErrors.showInAnnouncements}
+          checked={values.showInAnnouncements}
+          onChange={(event) => {
+            const { checked } = event.target;
+            setValues((current) => ({ ...current, showInAnnouncements: checked }));
+          }}
+        />
+      </fieldset>
       <FormAlert message={formError} />
       {success && (
         <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">

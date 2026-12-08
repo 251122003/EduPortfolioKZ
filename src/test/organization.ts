@@ -8,6 +8,10 @@ export function makeOrgEvent(overrides: Partial<OrganizationEvent> = {}): Organi
     date: '2025-03-15',
     level: 'district',
     subject: 'mathematics',
+    description: null,
+    registrationUrl: null,
+    registrationDeadline: null,
+    showInAnnouncements: false,
     ...overrides,
   };
 }

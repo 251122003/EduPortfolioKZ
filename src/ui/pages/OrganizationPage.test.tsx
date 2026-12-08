@@ -179,6 +179,8 @@ function eventsSection(): HTMLElement {
   return screen.getByRole('region', { name: 'События' });
 }
 
+const announceLabel = 'Показывать в анонсах на главной странице';
+
 function change(label: string, value: string): void {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
@@ -236,6 +238,8 @@ describe('OrganizationPage: events', () => {
     renderOrg();
     await screen.findByText('Событий пока нет. Создайте первое событие');
 
+    // The announcement box is off by default.
+    expect(screen.getByRole('checkbox', { name: announceLabel })).not.toBeChecked();
     change('Название', '  Олимпиада по физике ');
     change('Дата проведения', '2025-04-01');
     change('Уровень', 'school');
@@ -243,7 +247,8 @@ describe('OrganizationPage: events', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Создать событие' }));
 
     expect(await screen.findByText('Событие создано')).toBeInTheDocument();
-    expect(organizationApi.createEvent).toHaveBeenCalledWith({
+    // Only the four old fields: the same body as before BE-32, without any announcement key.
+    expect(vi.mocked(organizationApi.createEvent).mock.calls[0][0]).toStrictEqual({
       title: 'Олимпиада по физике',
       date: '2025-04-01',
       level: 'school',
@@ -283,6 +288,132 @@ describe('OrganizationPage: events', () => {
       expect(screen.getByLabelText('Дата проведения')).toHaveAccessibleDescription('Проверьте значение поля'),
     );
     expect(screen.queryByText('Invalid ISO date')).not.toBeInTheDocument();
+  });
+
+  describe('announcement fields (BE-32)', () => {
+    const urlLabel = 'Ссылка на регистрацию';
+
+    async function openForm(): Promise<void> {
+      vi.mocked(organizationApi.getEvents).mockResolvedValue({ events: [] });
+      renderOrg();
+      await screen.findByText('Событий пока нет. Создайте первое событие');
+      change('Название', 'Олимпиада');
+      change('Дата проведения', '2025-04-01');
+      change('Предмет', 'physics');
+    }
+
+    function submitEvent(): void {
+      fireEvent.click(screen.getByRole('button', { name: 'Создать событие' }));
+    }
+
+    it('sends the filled announcement with trimmed values', async () => {
+      vi.mocked(organizationApi.createEvent).mockResolvedValue(makeOrgEvent({ id: 'e9' }));
+      await openForm();
+      change('Описание', '  Финал для 9–11 классов ');
+      change(urlLabel, '  HTTPS://olymp.kz/reg ');
+      change('Срок регистрации', '2025-03-20');
+      fireEvent.click(screen.getByRole('checkbox', { name: announceLabel }));
+      submitEvent();
+
+      expect(await screen.findByText('Событие создано')).toBeInTheDocument();
+      expect(vi.mocked(organizationApi.createEvent).mock.calls[0][0]).toStrictEqual({
+        title: 'Олимпиада',
+        date: '2025-04-01',
+        level: 'school',
+        subject: 'physics',
+        description: 'Финал для 9–11 классов',
+        registrationUrl: 'HTTPS://olymp.kz/reg',
+        registrationDeadline: '2025-03-20',
+        showInAnnouncements: true,
+      });
+    });
+
+    it('keeps the description and the link without announcing the event when the box is off', async () => {
+      vi.mocked(organizationApi.createEvent).mockResolvedValue(makeOrgEvent({ id: 'e9' }));
+      await openForm();
+      change('Описание', 'Городской тур');
+      change(urlLabel, 'https://olymp.kz/reg');
+      submitEvent();
+
+      expect(await screen.findByText('Событие создано')).toBeInTheDocument();
+      expect(vi.mocked(organizationApi.createEvent).mock.calls[0][0]).toStrictEqual({
+        title: 'Олимпиада',
+        date: '2025-04-01',
+        level: 'school',
+        subject: 'physics',
+        description: 'Городской тур',
+        registrationUrl: 'https://olymp.kz/reg',
+      });
+    });
+
+    it('refuses an HTTP link under the field before sending and keeps the input', async () => {
+      await openForm();
+      change('Описание', 'Городской тур');
+      change(urlLabel, 'http://olymp.kz/reg');
+      fireEvent.click(screen.getByRole('checkbox', { name: announceLabel }));
+      submitEvent();
+
+      const url = screen.getByLabelText(urlLabel);
+      expect(url).toHaveAccessibleDescription(
+        'Только адрес, начинающийся с https:// Укажите полную ссылку, начинающуюся с https://',
+      );
+      expect(url).toHaveFocus();
+      expect(organizationApi.createEvent).not.toHaveBeenCalled();
+      expect(url).toHaveValue('http://olymp.kz/reg');
+      expect(screen.getByLabelText('Описание')).toHaveValue('Городской тур');
+      expect(screen.getByRole('checkbox', { name: announceLabel })).toBeChecked();
+      expect(screen.getByLabelText('Название')).toHaveValue('Олимпиада');
+    });
+
+    it('422 for registrationUrl shows the error under the link and keeps the input', async () => {
+      vi.mocked(organizationApi.createEvent).mockRejectedValue(
+        new ApiError(422, 'VALIDATION_ERROR', 'registrationUrl: Must be an absolute https:// URL with a host'),
+      );
+      await openForm();
+      change('Описание', 'Городской тур');
+      change(urlLabel, 'https://olymp.kz/reg');
+      fireEvent.click(screen.getByRole('checkbox', { name: announceLabel }));
+      submitEvent();
+
+      await waitFor(() =>
+        expect(screen.getByLabelText(urlLabel)).toHaveAccessibleDescription(
+          'Только адрес, начинающийся с https:// Проверьте значение поля',
+        ),
+      );
+      expect(screen.queryByText(/Must be an absolute/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(urlLabel)).toHaveValue('https://olymp.kz/reg');
+      expect(screen.getByLabelText('Описание')).toHaveValue('Городской тур');
+      expect(screen.getByRole('checkbox', { name: announceLabel })).toBeChecked();
+    });
+
+    it('after success clears the announcement fields and unticks the box', async () => {
+      vi.mocked(organizationApi.createEvent).mockResolvedValue(makeOrgEvent({ id: 'e9' }));
+      await openForm();
+      change('Описание', 'Городской тур');
+      change(urlLabel, 'https://olymp.kz/reg');
+      change('Срок регистрации', '2025-03-20');
+      fireEvent.click(screen.getByRole('checkbox', { name: announceLabel }));
+      submitEvent();
+
+      expect(await screen.findByText('Событие создано')).toBeInTheDocument();
+      expect(screen.getByLabelText('Описание')).toHaveValue('');
+      expect(screen.getByLabelText(urlLabel)).toHaveValue('');
+      expect(screen.getByLabelText('Срок регистрации')).toHaveValue('');
+      expect(screen.getByRole('checkbox', { name: announceLabel })).not.toBeChecked();
+
+      // The next event with only the old fields is not announced.
+      change('Название', 'Второй тур');
+      change('Дата проведения', '2025-05-01');
+      change('Предмет', 'physics');
+      submitEvent();
+      await waitFor(() => expect(organizationApi.createEvent).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(organizationApi.createEvent).mock.calls[1][0]).toStrictEqual({
+        title: 'Второй тур',
+        date: '2025-05-01',
+        level: 'school',
+        subject: 'physics',
+      });
+    });
   });
 });
 

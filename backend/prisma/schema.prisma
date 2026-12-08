@@ -210,12 +210,21 @@ model Event {
   subject        String     @db.VarChar(100)
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  // Announcement fields (BE-32), all optional: events created before them stay valid
+  // and are not announced. registration_url is HTTPS only (CHECK added by hand in the migration).
+  description          String?   @db.VarChar(2000)
+  registrationUrl      String?   @map("registration_url") @db.VarChar(2048)
+  registrationDeadline DateTime? @map("registration_deadline") @db.Date
+  showInAnnouncements  Boolean   @default(false) @map("show_in_announcements")
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   awards       Award[]
 
   // Target of the composite foreign key from awards (organization_id, event_id).
   @@unique([organizationId, id])
   @@index([organizationId])
+  // Public announcements: flagged events by event date.
+  @@index([showInAnnouncements, eventDate])
   @@map("events")
 }
 

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { UpcomingEventsContainer } from '../containers/UpcomingEventsContainer';
 
 export function HomePage(): ReactElement {
   const t = useT();
@@ -32,6 +33,8 @@ export function HomePage(): ReactElement {
           </Link>
         </div>
       </section>
+
+      <UpcomingEventsContainer />
 
       <section aria-labelledby="audience-title" className="space-y-6">
         <h2 id="audience-title" className="text-2xl font-semibold text-ink">

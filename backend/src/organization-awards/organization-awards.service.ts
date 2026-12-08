@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { forbidden } from '../auth/auth.errors.js';
 import { AuditLogRepository } from '../auth/repositories/audit-log.repository.js';
 import { type DbClient, TransactionRunner } from '../prisma/transaction-runner.js';
+import { dateOnly } from './date-only.js';
 import type {
   CreateAwardInput,
   CreateEventInput,
@@ -28,7 +29,7 @@ import {
 import { ParticipantResolver } from './participant-resolver.js';
 
 /** Values of changed fields for audit_log before/after: never IIN, phone or names. */
-type AuditValues = Record<string, string | number | null>;
+type AuditValues = Record<string, string | number | boolean | null>;
 
 // UC-2: a verified organization creates events and awards (FR-2 – FR-4, FR-21);
 // UC-4 A1: it edits its own award (FR-5). Every create or update writes audit_log in the same transaction. Audit entries never contain
@@ -53,6 +54,13 @@ export class OrganizationAwardsService {
           eventDate: new Date(input.date),
           level: input.level,
           subject: input.subject,
+          // Announcement fields (BE-32); absent ones are stored as NULL / false.
+          description: input.description ?? null,
+          registrationUrl: input.registrationUrl ?? null,
+          // Same as eventDate: YYYY-MM-DD becomes midnight UTC, the DATE column keeps the day.
+          registrationDeadline:
+            input.registrationDeadline === undefined ? null : new Date(input.registrationDeadline),
+          showInAnnouncements: input.showInAnnouncements,
         },
         db,
       );
@@ -62,12 +70,7 @@ export class OrganizationAwardsService {
           entity: 'event',
           entityId: created.id,
           action: 'create',
-          after: {
-            title: input.title,
-            date: input.date,
-            level: input.level,
-            subject: input.subject,
-          },
+          after: eventAuditValues(created),
         },
         db,
       );
@@ -232,7 +235,11 @@ export class OrganizationAwardsService {
     return organization.id;
   }
 
-  /** A copy of the award's event (same date, level, subject) with a new title, with its audit entry. */
+  /**
+   * A copy of the award's event (same date, level, subject) with a new title, with its audit entry.
+   * The copy is not announced (BE-32): its announcement fields are NULL / false, and the
+   * original event, announced or not, is left as it is.
+   */
   private async copyEventWithTitle(
     userId: string,
     award: AwardForUpdateRow,
@@ -246,6 +253,10 @@ export class OrganizationAwardsService {
         eventDate: award.event.eventDate,
         level: award.event.level,
         subject: award.event.subject,
+        description: null,
+        registrationUrl: null,
+        registrationDeadline: null,
+        showInAnnouncements: false,
       },
       db,
     );
@@ -255,22 +266,12 @@ export class OrganizationAwardsService {
         entity: 'event',
         entityId: event.id,
         action: 'create',
-        after: {
-          title,
-          date: dateOnly(award.event.eventDate),
-          level: award.event.level,
-          subject: award.event.subject,
-        },
+        after: eventAuditValues(event),
       },
       db,
     );
     return event;
   }
-}
-
-// eventDate is a DATE column: Prisma gives midnight UTC, so the UTC day is the event day.
-function dateOnly(value: Date): string {
-  return value.toISOString().slice(0, 10);
 }
 
 function toOrganizationEvent(row: EventRow): OrganizationEvent {
@@ -280,6 +281,28 @@ function toOrganizationEvent(row: EventRow): OrganizationEvent {
     date: dateOnly(row.eventDate),
     level: row.level,
     subject: row.subject,
+    description: row.description,
+    registrationUrl: row.registrationUrl,
+    registrationDeadline: row.registrationDeadline === null ? null : dateOnly(row.registrationDeadline),
+    showInAnnouncements: row.showInAnnouncements,
+  };
+}
+
+/**
+ * after of an event/create audit entry. The free text of the description and the registration
+ * link are not copied: the audit log is append-only and they could hold contact data (NFR-5),
+ * so only whether they were filled in is recorded. The event row keeps the full values.
+ */
+function eventAuditValues(row: EventRow): AuditValues {
+  return {
+    title: row.title,
+    date: dateOnly(row.eventDate),
+    level: row.level,
+    subject: row.subject,
+    hasDescription: row.description !== null,
+    hasRegistrationUrl: row.registrationUrl !== null,
+    registrationDeadline: row.registrationDeadline === null ? null : dateOnly(row.registrationDeadline),
+    showInAnnouncements: row.showInAnnouncements,
   };
 }
 

@@ -22,6 +22,11 @@ vi.mock('./api/awards', () => ({
   getMyAwards: () => Promise.resolve({ awards: [] }),
 }));
 
+// The home page loads the announcements (BE-32); their block has its own tests.
+vi.mock('./api/announcements', () => ({
+  getAnnouncements: () => Promise.resolve({ announcements: [] }),
+}));
+
 vi.mock('./api/shareLinks', () => ({
   createShareLink: () => new Promise(() => undefined),
   listShareLinks: () => new Promise(() => undefined),

@@ -16,6 +16,11 @@ vi.mock('../../api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+// The home page loads the announcements (BE-32); their block has its own tests.
+vi.mock('../../api/announcements', () => ({
+  getAnnouncements: () => Promise.resolve({ announcements: [] }),
+}));
+
 const STORAGE_KEY = 'eduportfolio.language';
 const ruTitle = 'Все дипломы и сертификаты студента в одном месте';
 

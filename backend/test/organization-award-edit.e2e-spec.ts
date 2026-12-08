@@ -244,6 +244,10 @@ describe('Organization edits its own award (e2e)', () => {
           date: '2026-10-15',
           level: 'regional',
           subject: 'mathematics',
+          description: null,
+          registrationUrl: null,
+          registrationDeadline: null,
+          showInAnnouncements: false,
         },
       ]),
     );
@@ -289,6 +293,60 @@ describe('Organization edits its own award (e2e)', () => {
 
     // FR-19: the award is still there.
     expect(await prisma.award.count({ where: { id: award.id } })).toBe(1);
+  });
+
+  it('a new event title copies an announced event without its announcement (BE-32)', async () => {
+    const org = await staffSession('organization');
+    const created = await request(app.getHttpServer())
+      .post('/api/events')
+      .set('Cookie', org.cookie)
+      .send({
+        title: `Announced edit ${run}`,
+        date: '2026-10-15',
+        level: 'regional',
+        subject: 'mathematics',
+        description: 'City round',
+        registrationUrl: 'https://olymp.kz/register',
+        registrationDeadline: '2026-10-01',
+        showInAnnouncements: true,
+      })
+      .expect(201);
+    const original = created.body as OrganizationEvent;
+    const award = await createAward(org.cookie, original.id);
+
+    const renamed = await patch(org.cookie, award.id, {
+      eventTitle: `Announced copy ${run}`,
+    }).expect(200);
+    const copyId = (renamed.body as OrganizationAward).event.id;
+    expect(copyId).not.toBe(original.id);
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/events')
+      .set('Cookie', org.cookie)
+      .expect(200);
+    const events = (listed.body as OrganizationEventsResponse).events;
+    expect(events.find((item) => item.id === original.id)).toStrictEqual(original);
+    expect(events.find((item) => item.id === copyId)).toStrictEqual({
+      id: copyId,
+      title: `Announced copy ${run}`,
+      date: '2026-10-15',
+      level: 'regional',
+      subject: 'mathematics',
+      description: null,
+      registrationUrl: null,
+      registrationDeadline: null,
+      showInAnnouncements: false,
+    });
+
+    const copyAudit = await prisma.auditLog.findFirstOrThrow({
+      where: { entity: 'event', entityId: copyId, action: 'create' },
+    });
+    expect(copyAudit.after).toMatchObject({
+      hasDescription: false,
+      hasRegistrationUrl: false,
+      registrationDeadline: null,
+      showInAnnouncements: false,
+    });
   });
 
   it('answers 200 without audit entry or AI job when nothing changes', async () => {

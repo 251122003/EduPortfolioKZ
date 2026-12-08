@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as announcementsApi from '../../api/announcements';
+import { ApiError } from '../../api/http';
 import { routes } from '../../router';
 import { useSessionStore } from '../../stores/sessionStore';
+import { makeAnnouncement } from '../../test/announcements';
 
 // No network in tests: the API client is replaced with stubs.
 vi.mock('../../api/auth', () => ({
@@ -14,6 +17,10 @@ vi.mock('../../api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+vi.mock('../../api/announcements', () => ({
+  getAnnouncements: vi.fn(),
+}));
+
 function renderAt(path: string): void {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);
@@ -21,16 +28,41 @@ function renderAt(path: string): void {
 
 describe('HomePage', () => {
   beforeEach(() => {
+    vi.mocked(announcementsApi.getAnnouncements).mockReset();
+    vi.mocked(announcementsApi.getAnnouncements).mockResolvedValue({ announcements: [] });
     useSessionStore.setState({ user: null, checked: true, loading: false, error: null });
   });
 
-  it('renders the main heading and both sections', () => {
+  it('renders the main heading and all sections', async () => {
     renderAt('/');
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Все дипломы и сертификаты студента в одном месте',
     );
+    expect(screen.getByRole('heading', { level: 2, name: 'Предстоящие соревнования' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Для кого' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Как это работает' })).toBeInTheDocument();
+    expect(await screen.findByText('Пока нет анонсов предстоящих соревнований')).toBeInTheDocument();
+    expect(announcementsApi.getAnnouncements).toHaveBeenCalledOnce();
+  });
+
+  it('shows an announcement on the home page without signing in', async () => {
+    vi.mocked(announcementsApi.getAnnouncements).mockResolvedValue({
+      announcements: [makeAnnouncement({ title: 'Городская олимпиада' })],
+    });
+    renderAt('/');
+
+    const list = await screen.findByRole('list', { name: 'Список предстоящих соревнований' });
+    expect(within(list).getByRole('heading', { level: 3, name: 'Городская олимпиада' })).toBeInTheDocument();
+  });
+
+  it('a failed announcements load leaves the rest of the page working', async () => {
+    vi.mocked(announcementsApi.getAnnouncements).mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Network error'));
+    renderAt('/');
+
+    expect(await screen.findByText('Не удалось загрузить анонсы соревнований')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Зарегистрироваться' })).toHaveAttribute('href', '/register');
     expect(screen.getByRole('heading', { level: 2, name: 'Как это работает' })).toBeInTheDocument();
   });
 

@@ -64,18 +64,77 @@ describe('createAwardSchema', () => {
 });
 
 describe('createEventSchema', () => {
-  it('accepts a valid event', () => {
-    expect(createEventSchema.parse({ ...event, title: ' Olympiad ' })).toEqual(event);
+  it('accepts the old body with only title, date, level and subject', () => {
+    const parsed = createEventSchema.parse({ ...event, title: ' Olympiad ' });
+    expect(parsed).toStrictEqual({ ...event, showInAnnouncements: false });
+  });
+
+  it('accepts all announcement fields and trims text', () => {
+    expect(
+      createEventSchema.parse({
+        ...event,
+        description: '  City round for grades 9-11 ',
+        registrationUrl: ' https://olymp.kz/register?round=1 ',
+        registrationDeadline: '2026-10-01',
+        showInAnnouncements: true,
+      }),
+    ).toStrictEqual({
+      ...event,
+      description: 'City round for grades 9-11',
+      registrationUrl: 'https://olymp.kz/register?round=1',
+      registrationDeadline: '2026-10-01',
+      showInAnnouncements: true,
+    });
   });
 
   it.each([
-    ['a date in another format', { date: '15.10.2026' }],
-    ['a day that does not exist', { date: '2026-02-30' }],
-    ['an unknown level', { level: 'city' }],
-    ['an empty title', { title: ' ' }],
-    ['a too long subject', { subject: 'x'.repeat(101) }],
-  ])('rejects %s', (_, change) => {
-    expect(createEventSchema.safeParse({ ...event, ...change }).success).toBe(false);
+    'HTTPS://olymp.kz',
+    'https://olymp.kz',
+    'https://olymp.kz:8443/reg#form',
+    'https://127.0.0.1/reg',
+  ])('accepts the registration link %s', (registrationUrl) => {
+    expect(createEventSchema.safeParse({ ...event, registrationUrl }).success).toBe(true);
+  });
+
+  it('accepts a registration link of exactly 2048 characters', () => {
+    const prefix = 'https://olymp.kz/';
+    const registrationUrl = prefix + 'a'.repeat(2048 - prefix.length);
+    expect(createEventSchema.safeParse({ ...event, registrationUrl }).success).toBe(true);
+  });
+
+  it.each([
+    ['an HTTP link', 'http://olymp.kz/reg'],
+    ['https:// without a host', 'https://'],
+    ['an empty host before the path', 'https:///olymp.kz'],
+    ['a port without a host', 'https://:443/reg'],
+    ['a query without a host', 'https://?x=1'],
+    ['a space inside', 'https://olymp .kz'],
+    ['another scheme', 'ftp://olymp.kz'],
+    ['a javascript link', 'javascript:alert(1)'],
+    ['a link without a scheme', 'olymp.kz'],
+    ['a too long link', 'https://olymp.kz/' + 'a'.repeat(2048)],
+  ])('rejects %s in registrationUrl', (_, registrationUrl) => {
+    const result = createEventSchema.safeParse({ ...event, registrationUrl });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['registrationUrl']);
+  });
+
+  it.each([
+    ['a date in another format', { date: '15.10.2026' }, 'date'],
+    ['a day that does not exist', { date: '2026-02-30' }, 'date'],
+    ['an unknown level', { level: 'city' }, 'level'],
+    ['an empty title', { title: ' ' }, 'title'],
+    ['a too long subject', { subject: 'x'.repeat(101) }, 'subject'],
+    ['an empty description', { description: '   ' }, 'description'],
+    ['a too long description', { description: 'x'.repeat(2001) }, 'description'],
+    ['a deadline day that does not exist', { registrationDeadline: '2026-02-30' }, 'registrationDeadline'],
+    ['a deadline in another format', { registrationDeadline: '15.10.2026' }, 'registrationDeadline'],
+    ['the string "false" instead of a boolean', { showInAnnouncements: 'false' }, 'showInAnnouncements'],
+    ['a number instead of a boolean', { showInAnnouncements: 1 }, 'showInAnnouncements'],
+  ])('rejects %s', (_, change, field) => {
+    const result = createEventSchema.safeParse({ ...event, ...change });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([field]);
   });
 });
 

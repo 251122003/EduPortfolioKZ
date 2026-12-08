@@ -131,12 +131,17 @@ describe('Organization events and awards (e2e)', () => {
     const fullName = 'Тестова Айгерим';
 
     const event = await createEvent(org.cookie);
+    // The old body with four fields: the announcement fields come back empty (BE-32).
     expect(event).toEqual({
       id: expect.any(String),
       title: `Olympiad ${run}`,
       date: '2026-10-15',
       level: 'regional',
       subject: 'mathematics',
+      description: null,
+      registrationUrl: null,
+      registrationDeadline: null,
+      showInAnnouncements: false,
     });
 
     const created = await request(app.getHttpServer())
@@ -237,6 +242,91 @@ describe('Organization events and awards (e2e)', () => {
     expect(forbidden.body).toEqual({
       error: { code: 'FORBIDDEN', message: 'Access denied' },
     });
+  });
+
+  it('saves the announcement fields of an event and returns them from POST and GET (BE-32)', async () => {
+    const org = await organizationSession('verified');
+    const title = `Announced ${run}`;
+
+    const created = await request(app.getHttpServer())
+      .post('/api/events')
+      .set('Cookie', org.cookie)
+      .send({
+        title,
+        date: '2026-10-15',
+        level: 'national',
+        subject: 'physics',
+        description: '  Final round for grades 9-11 ',
+        registrationUrl: ' https://olymp.kz/register?round=final ',
+        registrationDeadline: '2026-10-01',
+        showInAnnouncements: true,
+      })
+      .expect(201);
+    const expected: OrganizationEvent = {
+      id: expect.any(String) as string,
+      title,
+      date: '2026-10-15',
+      level: 'national',
+      subject: 'physics',
+      description: 'Final round for grades 9-11',
+      registrationUrl: 'https://olymp.kz/register?round=final',
+      registrationDeadline: '2026-10-01',
+      showInAnnouncements: true,
+    };
+    expect(created.body).toStrictEqual(expected);
+    const { id } = created.body as OrganizationEvent;
+
+    // A separate read: what GET returns is what the database holds.
+    const listed = await request(app.getHttpServer())
+      .get('/api/events')
+      .set('Cookie', org.cookie)
+      .expect(200);
+    const found = (listed.body as OrganizationEventsResponse).events.find((item) => item.id === id);
+    expect(found).toStrictEqual({ ...expected, id });
+
+    const row = await prisma.event.findUniqueOrThrow({ where: { id } });
+    expect(row.showInAnnouncements).toBe(true);
+    expect(row.registrationDeadline?.toISOString()).toBe('2026-10-01T00:00:00.000Z');
+
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { entity: 'event', entityId: id, action: 'create' },
+    });
+    expect(audit.actorId).toBe(org.userId);
+    // Only whether the description and the link were filled in; never their text (NFR-5).
+    expect(audit.after).toEqual({
+      title,
+      date: '2026-10-15',
+      level: 'national',
+      subject: 'physics',
+      hasDescription: true,
+      hasRegistrationUrl: true,
+      registrationDeadline: '2026-10-01',
+      showInAnnouncements: true,
+    });
+    expect(JSON.stringify(audit)).not.toContain('Final round');
+    expect(JSON.stringify(audit)).not.toContain('olymp.kz');
+  });
+
+  it('refuses an HTTP registration link with 422 and saves nothing (BE-32)', async () => {
+    const org = await organizationSession('verified');
+    const title = `Insecure link ${run}`;
+
+    const response = await request(app.getHttpServer())
+      .post('/api/events')
+      .set('Cookie', org.cookie)
+      .send({
+        title,
+        date: '2026-10-15',
+        level: 'school',
+        subject: 'physics',
+        registrationUrl: 'http://olymp.kz/register',
+        showInAnnouncements: true,
+      })
+      .expect(422);
+    const error = (response.body as { error: { code: string; message: string } }).error;
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.message).toContain('registrationUrl');
+    await expect(prisma.event.count({ where: { title } })).resolves.toBe(0);
   });
 
   it('rejects a wrong IIN, a repeated document number and mismatching participant data', async () => {

@@ -55,6 +55,7 @@ vi.mock('../../api/facts', () => ({
   getAdminFacts: () => Promise.resolve({ facts: [] }),
   createFact: vi.fn(),
   updateFact: vi.fn(),
+  deleteFact: vi.fn(),
 }));
 
 const student: MeResponse = { userId: 'u1', role: 'student', locale: 'ru', studentId: 's1', organization: null, fullName: null };

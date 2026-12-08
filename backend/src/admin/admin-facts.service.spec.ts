@@ -35,7 +35,13 @@ async function errorCode(promise: Promise<unknown>): Promise<{ status: number; c
 }
 
 describe('AdminFactsService', () => {
-  const repository = { listFacts: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn() };
+  const repository = {
+    listFacts: vi.fn(),
+    findById: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  };
   const audit = { record: vi.fn() };
   const transactions = {
     run: vi.fn((work: (client: DbClient) => Promise<unknown>) => work(db)),
@@ -123,5 +129,65 @@ describe('AdminFactsService', () => {
       code: 'NOT_FOUND',
     });
     expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  describe('deleteFact', () => {
+    it('audits every field of the fact, then deletes it, in one transaction', async () => {
+      const calls: string[] = [];
+      repository.findById.mockResolvedValue(row({ active: false }));
+      audit.record.mockImplementation(() => {
+        calls.push('audit');
+        return Promise.resolve();
+      });
+      repository.delete.mockImplementation(() => {
+        calls.push('delete');
+        return Promise.resolve(1);
+      });
+
+      await expect(service.deleteFact('admin-1', 'fact-1')).resolves.toBeUndefined();
+
+      expect(transactions.run).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['audit', 'delete']);
+      expect(repository.findById).toHaveBeenCalledWith('fact-1', db);
+      expect(repository.delete).toHaveBeenCalledWith('fact-1', db);
+      expect(audit.record).toHaveBeenCalledWith(
+        {
+          actorId: 'admin-1',
+          entity: 'fact',
+          entityId: 'fact-1',
+          action: 'delete',
+          before: {
+            id: 'fact-1',
+            textRu: 'Факт',
+            textKk: 'Дерек',
+            sourceName: 'UN',
+            sourceUrl: 'https://un.org',
+            theme: 'world',
+            active: false,
+            createdAt: '2026-12-08T08:00:00.000Z',
+          },
+        },
+        db,
+      );
+    });
+
+    it('answers 404 for an unknown fact and writes nothing', async () => {
+      repository.findById.mockResolvedValue(null);
+      await expect(errorCode(service.deleteFact('admin-1', 'nope'))).resolves.toEqual({
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+      expect(audit.record).not.toHaveBeenCalled();
+      expect(repository.delete).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when another request deleted the fact meanwhile', async () => {
+      repository.findById.mockResolvedValue(row());
+      repository.delete.mockResolvedValue(0);
+      await expect(errorCode(service.deleteFact('admin-1', 'fact-1'))).resolves.toEqual({
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    });
   });
 });

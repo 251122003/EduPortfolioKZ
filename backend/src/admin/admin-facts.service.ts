@@ -82,6 +82,33 @@ export class AdminFactsService {
     });
     return toAdminFact(updated);
   }
+
+  /**
+   * DELETE /admin/facts/:id. 404 for an unknown id. The audit entry keeps every field of the fact,
+   * written in the same transaction before the row is deleted.
+   */
+  async deleteFact(adminId: string, factId: string): Promise<void> {
+    await this.transactions.run(async (db) => {
+      const current = await this.repository.findById(factId, db);
+      if (current === null) {
+        throw factNotFound();
+      }
+      await this.audit.record(
+        {
+          actorId: adminId,
+          entity: 'fact',
+          entityId: factId,
+          action: 'delete',
+          before: { ...toAdminFact(current) },
+        },
+        db,
+      );
+      // Another request deleted it meanwhile: the error rolls back the audit entry.
+      if ((await this.repository.delete(factId, db)) === 0) {
+        throw factNotFound();
+      }
+    });
+  }
 }
 
 function toAdminFact(row: AdminFactRow): AdminFact {

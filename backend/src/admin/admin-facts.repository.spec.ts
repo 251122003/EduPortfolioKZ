@@ -45,4 +45,10 @@ describe('AdminFactsRepository', () => {
     expect(prisma.fact.create).not.toHaveBeenCalled();
     expect(prisma.fact.update).not.toHaveBeenCalled();
   });
+
+  it('deletes by id in the given transaction and returns the count', async () => {
+    const tx = { fact: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) } };
+    await expect(repository.delete('f-1', tx as unknown as DbClient)).resolves.toBe(1);
+    expect(tx.fact.deleteMany).toHaveBeenCalledWith({ where: { id: 'f-1' } });
+  });
 });

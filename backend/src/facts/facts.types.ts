@@ -25,6 +25,15 @@ export interface PublicFact {
   theme: FactThemeName;
 }
 
+/**
+ * 200 from GET /facts (public): every active fact in rotation order (created_at, then id),
+ * with no ids or dates. `currentIndex` is the fact of the current ISO week; 0 when the list is empty.
+ */
+export interface PublicFactsResponse {
+  facts: PublicFact[];
+  currentIndex: number;
+}
+
 /** One fact as the admin sees it: item of GET /admin/facts, 201 from POST, 200 from PATCH. */
 export interface AdminFact extends PublicFact {
   id: string;

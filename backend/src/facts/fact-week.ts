@@ -17,6 +17,22 @@ export interface OrderedFact {
   createdAt: Date;
 }
 
+/** A copy of the facts in rotation order: created_at, then id. */
+export function sortForRotation<T extends OrderedFact>(facts: readonly T[]): T[] {
+  return [...facts].sort((a, b) => {
+    const byTime = a.createdAt.getTime() - b.createdAt.getTime();
+    if (byTime !== 0) {
+      return byTime;
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+/** Index of the fact of the week in a rotation of `count` facts: ISO week mod count. 0 when empty. */
+export function weekIndex(count: number, now: Date): number {
+  return count === 0 ? 0 : isoWeek(now) % count;
+}
+
 /**
  * The fact of the week: facts sorted by created_at, then id; index = ISO week mod count.
  * Returns null for an empty list. The input order does not matter.
@@ -25,12 +41,6 @@ export function pickFactForWeek<T extends OrderedFact>(facts: readonly T[], now:
   if (facts.length === 0) {
     return null;
   }
-  const sorted = [...facts].sort((a, b) => {
-    const byTime = a.createdAt.getTime() - b.createdAt.getTime();
-    if (byTime !== 0) {
-      return byTime;
-    }
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-  });
-  return sorted[isoWeek(now) % sorted.length];
+  const sorted = sortForRotation(facts);
+  return sorted[weekIndex(sorted.length, now)];
 }

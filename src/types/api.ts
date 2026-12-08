@@ -41,6 +41,14 @@ export type {
   UpdateAiFlagStatusRequest,
 } from '../../backend/src/admin/admin-ai-flags.types';
 export type {
+  AdminFact,
+  AdminFactsResponse,
+  CreateFactRequest,
+  FactThemeName,
+  PublicFact,
+  UpdateFactRequest,
+} from '../../backend/src/facts/facts.types';
+export type {
   AdminChangeRequest,
   AdminChangeRequestsResponse,
   ChangeIinPayload,

@@ -10,6 +10,7 @@ import { ChangeRequestsModule } from './change-requests/change-requests.module.j
 import { AllExceptionsFilter } from './common/errors/all-exceptions.filter.js';
 import { IdentityModule } from './common/identity/identity.module.js';
 import { loadRateLimits, RATE_LIMIT_TTL_MS } from './common/rate-limit/rate-limit.js';
+import { FactsModule } from './facts/facts.module.js';
 import { HealthModule } from './health/health.module.js';
 import { OrganizationAwardsModule } from './organization-awards/organization-awards.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
@@ -37,6 +38,7 @@ import { ShareLinksModule } from './share-links/share-links.module.js';
     ShareLinksModule,
     ChangeRequestsModule,
     AiReviewModule,
+    FactsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { FactOfWeek } from '../containers/FactOfWeek';
 
 export function HomePage(): ReactElement {
   const t = useT();
@@ -63,6 +64,8 @@ export function HomePage(): ReactElement {
           ))}
         </ol>
       </section>
+
+      <FactOfWeek />
     </div>
   );
 }

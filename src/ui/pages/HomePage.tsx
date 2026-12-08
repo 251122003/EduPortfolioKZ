@@ -1,3 +1,4 @@
+import { BuildingComplex, GraduationCap, type LucideIcon, ShieldCheck } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
@@ -8,6 +9,9 @@ import { FaqSection } from '../components/FaqSection';
 import { HeroIllustration } from '../components/HeroIllustration';
 import { UpcomingEventsContainer } from '../containers/UpcomingEventsContainer';
 import { VerifiedOrganizationsContainer } from '../containers/VerifiedOrganizationsContainer';
+
+/** Decorative icons of the "How it works" steps: organization, student, university check. */
+const stepIcons: readonly LucideIcon[] = [BuildingComplex, GraduationCap, ShieldCheck];
 
 export function HomePage(): ReactElement {
   const t = useT();
@@ -75,17 +79,21 @@ export function HomePage(): ReactElement {
           {t.home.howTitle}
         </h2>
         <ol className="grid gap-4 sm:grid-cols-3">
-          {t.home.steps.map((step, index) => (
-            <li key={step.title} className="rounded-xl bg-white p-6 shadow-sm">
-              <span className="mb-3 flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
-                {index + 1}
-              </span>
-              {/* Place for the step icon (lucide-react later); empty and without spacing for now. */}
-              <span aria-hidden="true" className="step-icon" />
-              <h3 className="mb-2 font-semibold text-ink">{step.title}</h3>
-              <p className="text-sm text-ink/70">{step.text}</p>
-            </li>
-          ))}
+          {t.home.steps.map((step, index) => {
+            const Icon = stepIcons[index] ?? ShieldCheck;
+            return (
+              <li key={step.title} className="rounded-xl bg-white p-6 shadow-sm">
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
+                    {index + 1}
+                  </span>
+                  <Icon aria-hidden="true" className="size-6 text-primary" strokeWidth={1.75} />
+                </div>
+                <h3 className="mb-2 font-semibold text-ink">{step.title}</h3>
+                <p className="text-sm text-ink/70">{step.text}</p>
+              </li>
+            );
+          })}
         </ol>
       </section>
 

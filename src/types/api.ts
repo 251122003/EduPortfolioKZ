@@ -57,6 +57,10 @@ export type {
 export type {
   OrganizationRegisteredResponse,
   OrganizationTypeName,
+  PublicOrganization,
+  PublicOrganizationEvent,
+  PublicOrganizationListItem,
+  PublicOrganizationsResponse,
   RegisterOrganizationRequest,
 } from '../../backend/src/organizations/organizations.types';
 export type {

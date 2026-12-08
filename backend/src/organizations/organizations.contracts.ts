@@ -6,8 +6,19 @@ export { organizationTypes } from './organizations.types.js';
 export type {
   OrganizationRegisteredResponse,
   OrganizationTypeName,
+  PublicOrganization,
+  PublicOrganizationEvent,
+  PublicOrganizationListItem,
+  PublicOrganizationsResponse,
   RegisterOrganizationRequest,
 } from './organizations.types.js';
+
+// Params of GET /organizations/:id (FE-28). Not a UUID: 422 VALIDATION_ERROR.
+export const organizationIdParamsSchema = z.object({
+  id: z.uuid(),
+});
+
+export type OrganizationIdParams = z.output<typeof organizationIdParamsSchema>;
 
 // Request schema for POST /organizations (FR-1). The server validates with it;
 // the plain types in organizations.types.ts are what the web client uses.

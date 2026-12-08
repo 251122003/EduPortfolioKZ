@@ -35,6 +35,7 @@ function toStudentAward(row: StudentAwardRow): StudentAward {
       level: row.event.level,
     },
     organization: {
+      id: row.event.organization.id,
       name: row.event.organization.name,
       status: row.event.organization.status,
     },

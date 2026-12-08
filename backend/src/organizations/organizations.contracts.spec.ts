@@ -1,4 +1,7 @@
-import { registerOrganizationSchema } from './organizations.contracts.js';
+import {
+  organizationIdParamsSchema,
+  registerOrganizationSchema,
+} from './organizations.contracts.js';
 
 const valid = {
   name: '  Test School  ',
@@ -53,5 +56,14 @@ describe('registerOrganizationSchema', () => {
     expect(fails({ contact: '+7 701 000 00 01' })).toBe(true);
     expect(fails({ contact: 'ул. Абая 150, каб. 12' })).toBe(false);
     expect(fails({ contact: '' })).toBe(true);
+  });
+});
+
+describe('organizationIdParamsSchema', () => {
+  it('accepts a UUID and refuses anything else', () => {
+    const id = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    expect(organizationIdParamsSchema.parse({ id })).toEqual({ id });
+    expect(organizationIdParamsSchema.safeParse({ id: 'not-a-uuid' }).success).toBe(false);
+    expect(organizationIdParamsSchema.safeParse({}).success).toBe(false);
   });
 });

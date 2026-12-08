@@ -71,3 +71,44 @@ describe('OrganizationsRepository', () => {
     ).rejects.toBe(error);
   });
 });
+
+describe('OrganizationsRepository public reads (FE-28)', () => {
+  const prisma = {
+    organization: { findFirst: vi.fn(), findMany: vi.fn() },
+  };
+  const repository = new OrganizationsRepository(prisma as unknown as PrismaService);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('finds only a verified organization with its 50 newest events and no private fields', async () => {
+    prisma.organization.findFirst.mockResolvedValue(null);
+    await expect(repository.findVerifiedById('org-1')).resolves.toBeNull();
+    expect(prisma.organization.findFirst).toHaveBeenCalledWith({
+      where: { id: 'org-1', status: 'verified' },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        contact: true,
+        createdAt: true,
+        events: {
+          orderBy: [{ eventDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+          take: 50,
+          select: { title: true, subject: true, eventDate: true, level: true },
+        },
+      },
+    });
+  });
+
+  it('lists verified organizations by name with id, name and type only', async () => {
+    prisma.organization.findMany.mockResolvedValue([]);
+    await expect(repository.findVerified()).resolves.toEqual([]);
+    expect(prisma.organization.findMany).toHaveBeenCalledWith({
+      where: { status: 'verified' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true, type: true },
+    });
+  });
+});

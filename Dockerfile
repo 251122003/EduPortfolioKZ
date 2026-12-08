@@ -48,6 +48,8 @@ COPY --from=backend-deps --chown=node:node /app/backend/node_modules ./node_modu
 COPY --from=backend-build --chown=node:node /app/backend/dist ./dist
 COPY --chown=node:node backend/package.json backend/prisma.config.ts ./
 COPY --chown=node:node backend/prisma ./prisma
+# Fonts for the award confirmation PDF (BE-33); dist/ reads them from ../assets at run time.
+COPY --chown=node:node backend/assets ./assets
 COPY --from=frontend-build --chown=node:node /app/dist /app/dist
 USER node
 EXPOSE 3000

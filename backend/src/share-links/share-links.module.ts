@@ -18,5 +18,7 @@ import { VerificationController } from './verification.controller.js';
     { provide: CLOCK, useValue: systemClock },
     { provide: APP_BASE_URL, useFactory: () => loadAppBaseUrl() },
   ],
+  // The award confirmation PDF (BE-33) makes its QR link through the same service.
+  exports: [ShareLinksService],
 })
 export class ShareLinksModule {}

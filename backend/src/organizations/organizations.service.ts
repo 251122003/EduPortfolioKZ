@@ -2,12 +2,42 @@ import { Injectable } from '@nestjs/common';
 import argon2 from 'argon2';
 import { AuditLogRepository } from '../auth/repositories/audit-log.repository.js';
 import { TransactionRunner } from '../prisma/transaction-runner.js';
-import type {
-  OrganizationRegisteredResponse,
-  RegisterOrganizationInput,
+import {
+  type OrganizationRegisteredResponse,
+  type OrganizationTypeName,
+  organizationTypes,
+  type PublicOrganization,
+  type PublicOrganizationsResponse,
+  type RegisterOrganizationInput,
 } from './organizations.contracts.js';
-import { loginExists, organizationBinExists } from './organizations.errors.js';
-import { OrganizationsRepository } from './organizations.repository.js';
+import {
+  loginExists,
+  organizationBinExists,
+  organizationNotFound,
+} from './organizations.errors.js';
+import { OrganizationsRepository, type PublicOrganizationRow } from './organizations.repository.js';
+
+/** organizations.type is a plain varchar: a value outside the known list is shown as `other`. */
+function toOrganizationType(value: string): OrganizationTypeName {
+  return organizationTypes.find((type) => type === value) ?? 'other';
+}
+
+function toPublicOrganization(row: PublicOrganizationRow): PublicOrganization {
+  return {
+    id: row.id,
+    name: row.name,
+    type: toOrganizationType(row.type),
+    contact: row.contact,
+    createdAt: row.createdAt.toISOString(),
+    events: row.events.map((event) => ({
+      title: event.title,
+      subject: event.subject,
+      // eventDate is a DATE column: Prisma gives midnight UTC, so the UTC day is the event day.
+      date: event.eventDate.toISOString().slice(0, 10),
+      level: event.level,
+    })),
+  };
+}
 
 // FR-1 (BE-21): an organization registers itself with its first staff account.
 // The organization starts as `pending`; FR-2 limits are enforced by the event and award endpoints.
@@ -70,5 +100,26 @@ export class OrganizationsService {
     });
 
     return { id: organizationId, status: 'pending' };
+  }
+
+  /** GET /organizations/:id (FE-28). 404 for an unknown or not verified organization. */
+  async getPublic(id: string): Promise<PublicOrganization> {
+    const row = await this.repository.findVerifiedById(id);
+    if (row === null) {
+      throw organizationNotFound();
+    }
+    return toPublicOrganization(row);
+  }
+
+  /** GET /organizations (FE-28): verified organizations only, by name. */
+  async listPublic(): Promise<PublicOrganizationsResponse> {
+    const rows = await this.repository.findVerified();
+    return {
+      organizations: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        type: toOrganizationType(row.type),
+      })),
+    };
   }
 }

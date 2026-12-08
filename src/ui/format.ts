@@ -24,6 +24,21 @@ export function formatTimestampDate(timestamp: string): string {
   return formatDate(timestamp.slice(0, 10));
 }
 
+/** First letter or digit of a word, upper-cased; '' when the word has none (e.g. "№" or "«"). */
+function firstLetter(word: string): string {
+  return (/[\p{L}\p{N}]/u.exec(word)?.[0] ?? '').toUpperCase();
+}
+
+/** Up to two letters for an avatar: the first letters of the first two words that have one. */
+export function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .map(firstLetter)
+    .filter((letter) => letter !== '')
+    .slice(0, 2)
+    .join('');
+}
+
 /** "Диплом · 1 место", or only the type when there is no place. */
 export function awardTitle(award: Pick<StudentAward, 'type' | 'place'>): string {
   const t = getT();

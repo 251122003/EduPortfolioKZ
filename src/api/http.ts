@@ -46,8 +46,8 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** Sends a JSON request to the API. Resolves with the parsed body, or undefined for 204. */
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Sends the request; resolves with a 2xx response, otherwise throws ApiError. */
+async function send(path: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(API_PREFIX + path, {
@@ -71,7 +71,33 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     }
     throw new ApiError(response.status, 'UNKNOWN', response.statusText);
   }
+  return response;
+}
 
+/** Sends a JSON request to the API. Resolves with the parsed body, or undefined for 204. */
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** A file from the API and the name the server gave it (Content-Disposition), if any. */
+export interface DownloadedFile {
+  blob: Blob;
+  fileName: string | null;
+}
+
+/** `filename="..."` from a Content-Disposition header. */
+function fileNameOf(disposition: string | null): string | null {
+  const match = /filename="([^"]+)"/.exec(disposition ?? '');
+  return match?.[1] ?? null;
+}
+
+/** GETs a file (e.g. a PDF). Errors are JSON, as for `request`. */
+export async function requestBlob(path: string): Promise<DownloadedFile> {
+  const response = await send(path, {});
+  return {
+    blob: await response.blob(),
+    fileName: fileNameOf(response.headers.get('Content-Disposition')),
+  };
 }

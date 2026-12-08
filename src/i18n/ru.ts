@@ -77,6 +77,7 @@ export const ru = {
     organization: 'Кабинет организации',
     admin: 'Организации',
     registerOrganization: 'Регистрация организации',
+    publicOrganization: 'Организация',
   },
   form: {
     required: 'Заполните это поле',
@@ -160,7 +161,8 @@ export const ru = {
       other: 'Другое',
     },
     contact: 'Контактное лицо',
-    contactHint: 'ФИО и должность, сайт или адрес. Номер телефона не указывайте',
+    contactHint:
+      'Будет показан на публичной странице организации. Укажите общий email, сайт или адрес, а не личные данные. Номер телефона не указывайте',
     contactHasPhone: 'Не указывайте номер телефона в контакте',
     email: 'Email сотрудника',
     emailHint: 'Станет логином для входа',
@@ -198,6 +200,15 @@ export const ru = {
     documentNumber: 'Номер документа',
     revokeReason: 'Причина отзыва',
     statusLabel: 'Статус',
+    // BE-33: confirmation PDF of one award with a QR code (a new 365-day share link).
+    pdf: {
+      download: 'Скачать PDF',
+      preparing: 'Готовим PDF…',
+      hint: 'В PDF будет QR-код: для него создаётся ссылка на 365 дней, она появится в «Моих ссылках»',
+      consentRequired: 'Чтобы скачать PDF с QR-кодом, нужно согласие родителя или опекуна',
+      notFound: 'Награда не найдена. Обновите страницу',
+      revoked: 'Награда отозвана, PDF недоступен. Обновите страницу',
+    },
     type: {
       diploma: 'Диплом',
       certificate: 'Сертификат',
@@ -273,6 +284,14 @@ export const ru = {
     notFound: 'Ссылка не найдена',
     gone: 'Ссылка больше не действует',
     tooMany: 'Слишком много запросов, попробуйте позже',
+  },
+  // FE-28: public page of a verified organization.
+  publicOrganization: {
+    type: 'Тип',
+    contact: 'Контакт',
+    events: 'События',
+    eventsEmpty: 'Событий пока нет',
+    notFound: 'Организация не найдена',
   },
   organization: {
     awardsTitle: 'Выданные награды',

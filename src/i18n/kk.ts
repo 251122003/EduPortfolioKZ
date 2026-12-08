@@ -78,6 +78,7 @@ export const kk: Messages = {
     organization: 'Ұйым кабинеті',
     admin: 'Ұйымдар',
     registerOrganization: 'Ұйымды тіркеу',
+    publicOrganization: 'Ұйым',
   },
   form: {
     required: 'Бұл өрісті толтырыңыз',
@@ -161,7 +162,8 @@ export const kk: Messages = {
       other: 'Басқа',
     },
     contact: 'Байланыс тұлғасы',
-    contactHint: 'Аты-жөні мен лауазымы, сайт немесе мекенжай. Телефон нөмірін көрсетпеңіз',
+    contactHint:
+      'Ұйымның ашық бетінде көрсетіледі. Жеке деректерді емес, ортақ email, сайт немесе мекенжайды көрсетіңіз. Телефон нөмірін көрсетпеңіз',
     contactHasPhone: 'Байланыс өрісінде телефон нөмірін көрсетпеңіз',
     email: 'Қызметкердің email-і',
     emailHint: 'Кіру үшін логин болады',
@@ -199,6 +201,14 @@ export const kk: Messages = {
     documentNumber: 'Құжат нөмірі',
     revokeReason: 'Кері қайтару себебі',
     statusLabel: 'Мәртебе',
+    pdf: {
+      download: 'PDF жүктеу',
+      preparing: 'PDF дайындалуда…',
+      hint: 'PDF-те QR-код болады: ол үшін 365 күндік сілтеме жасалады, ол «Менің сілтемелерім» бөлімінде көрінеді',
+      consentRequired: 'QR-коды бар PDF жүктеу үшін ата-ананың немесе қамқоршының келісімі қажет',
+      notFound: 'Марапат табылмады. Бетті жаңартыңыз',
+      revoked: 'Марапат кері қайтарылған, PDF қолжетімсіз. Бетті жаңартыңыз',
+    },
     type: {
       diploma: 'Диплом',
       certificate: 'Сертификат',
@@ -272,6 +282,14 @@ export const kk: Messages = {
     notFound: 'Сілтеме табылмады',
     gone: 'Сілтеме енді жарамсыз',
     tooMany: 'Сұраулар тым көп, кейінірек қайталап көріңіз',
+  },
+  // FE-28: public page of a verified organization.
+  publicOrganization: {
+    type: 'Түрі',
+    contact: 'Байланыс',
+    events: 'Іс-шаралар',
+    eventsEmpty: 'Әзірге іс-шаралар жоқ',
+    notFound: 'Ұйым табылмады',
   },
   organization: {
     awardsTitle: 'Берілген марапаттар',

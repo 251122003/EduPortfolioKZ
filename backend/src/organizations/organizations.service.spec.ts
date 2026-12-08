@@ -112,3 +112,72 @@ describe('OrganizationsService', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 });
+
+describe('OrganizationsService public reads (FE-28)', () => {
+  const repository = { findVerifiedById: vi.fn(), findVerified: vi.fn() };
+  const service = new OrganizationsService(
+    repository as unknown as OrganizationsRepository,
+    {} as AuditLogRepository,
+    {} as TransactionRunner,
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('maps a verified organization: event day as YYYY-MM-DD, createdAt as ISO', async () => {
+    repository.findVerifiedById.mockResolvedValue({
+      id: 'org-1',
+      name: 'Demo Olympiad Center',
+      type: 'organizer',
+      contact: 'info@center.test',
+      createdAt: new Date('2026-01-10T08:00:00.000Z'),
+      events: [
+        {
+          title: 'Regional Olympiad',
+          subject: 'mathematics',
+          eventDate: new Date('2026-10-15T00:00:00.000Z'),
+          level: 'regional',
+        },
+      ],
+    });
+
+    await expect(service.getPublic('org-1')).resolves.toEqual({
+      id: 'org-1',
+      name: 'Demo Olympiad Center',
+      type: 'organizer',
+      contact: 'info@center.test',
+      createdAt: '2026-01-10T08:00:00.000Z',
+      events: [
+        {
+          title: 'Regional Olympiad',
+          subject: 'mathematics',
+          date: '2026-10-15',
+          level: 'regional',
+        },
+      ],
+    });
+    expect(repository.findVerifiedById).toHaveBeenCalledWith('org-1');
+  });
+
+  it('answers 404 NOT_FOUND for an unknown or not verified organization', async () => {
+    repository.findVerifiedById.mockResolvedValue(null);
+    await expect(errorCode(service.getPublic('org-2'))).resolves.toEqual({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('lists organizations and shows an unknown type as other', async () => {
+    repository.findVerified.mockResolvedValue([
+      { id: 'org-1', name: 'Alpha', type: 'school' },
+      { id: 'org-2', name: 'Beta', type: 'legacy-value' },
+    ]);
+    await expect(service.listPublic()).resolves.toEqual({
+      organizations: [
+        { id: 'org-1', name: 'Alpha', type: 'school' },
+        { id: 'org-2', name: 'Beta', type: 'other' },
+      ],
+    });
+  });
+});

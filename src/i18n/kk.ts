@@ -518,6 +518,13 @@ export const kk: Messages = {
   },
   admin: {
     subtitle: 'Ұйым марапат бере алуы үшін оны растаңыз.',
+    tabs: {
+      label: 'Админ-панель бөлімдері',
+      organizations: 'Ұйымдар',
+      changeRequests: 'Өзгертуге өтінімдер',
+      aiFlags: 'AI-белгілер',
+      facts: 'Деректер',
+    },
     summaryLabel: 'Ұйымдар бойынша жиынтық',
     pendingCount: 'Тексеруді күтуде',
     verifiedCount: 'Расталған',

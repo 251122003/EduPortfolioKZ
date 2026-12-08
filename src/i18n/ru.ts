@@ -524,6 +524,13 @@ export const ru = {
   },
   admin: {
     subtitle: 'Подтвердите организацию, чтобы она могла выдавать награды.',
+    tabs: {
+      label: 'Разделы админ-панели',
+      organizations: 'Организации',
+      changeRequests: 'Заявки на изменение',
+      aiFlags: 'AI-флаги',
+      facts: 'Факты',
+    },
     summaryLabel: 'Сводка по организациям',
     pendingCount: 'Ожидают проверки',
     verifiedCount: 'Подтверждены',

@@ -93,6 +93,10 @@ function renderAt(path = '/admin'): ReturnType<typeof createMemoryRouter> {
   return router;
 }
 
+function tab(name: string): HTMLElement {
+  return screen.getByRole('tab', { name });
+}
+
 function card(name: string): HTMLElement {
   return screen.getByRole('article', { name });
 }
@@ -115,20 +119,82 @@ describe('AdminPage', () => {
     useSessionStore.setState({ user: adminUser, checked: true, loading: false, error: null });
   });
 
-  it('shows the title and loading', () => {
+  it('shows the title, four tabs and only the organizations tab by default', () => {
     vi.mocked(adminApi.getAdminOrganizations).mockReturnValue(new Promise(() => undefined));
     renderAt();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Организации' })).toBeInTheDocument();
-    // Organizations, AI flags (FE-24), change requests (FE-23) and facts (BE-34) load at the same time.
-    const statuses = screen.getAllByRole('status');
-    expect(statuses).toHaveLength(4);
-    for (const status of statuses) {
-      expect(status).toHaveTextContent('Загрузка…');
-    }
-    expect(screen.getByRole('heading', { level: 2, name: 'AI-флаги' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Заявки на изменение' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Факты' })).toBeInTheDocument();
+    const tablist = screen.getByRole('tablist', { name: 'Разделы админ-панели' });
+    expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Организации',
+      'Заявки на изменение',
+      'AI-флаги',
+      'Факты',
+    ]);
+    expect(tab('Организации')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Факты')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'admin-tab-organizations');
+    // Only the chosen tab is mounted and loads its data.
+    expect(screen.getByRole('status')).toHaveTextContent('Загрузка…');
+    expect(screen.queryByRole('heading', { level: 2, name: 'AI-флаги' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Заявки на изменение' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Факты' })).not.toBeInTheDocument();
+  });
+
+  it('a click switches the tab and writes it to the address', async () => {
+    vi.mocked(adminApi.getAdminOrganizations).mockResolvedValue({ organizations: all });
+    const router = renderAt();
+    await openList();
+
+    fireEvent.click(tab('Заявки на изменение'));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Заявки на изменение' })).toBeInTheDocument();
+    expect(tab('Заявки на изменение')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Организации')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.queryByRole('list', { name: 'Список организаций' })).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe('?tab=change-requests');
+  });
+
+  it.each([
+    ['facts', 'Факты'],
+    ['ai-flags', 'AI-флаги'],
+    ['change-requests', 'Заявки на изменение'],
+  ])('?tab=%s opens that tab', async (value, name) => {
+    renderAt(`/admin?tab=${value}`);
+
+    expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument();
+    expect(adminApi.getAdminOrganizations).not.toHaveBeenCalled();
+  });
+
+  it('an unknown ?tab opens organizations', () => {
+    vi.mocked(adminApi.getAdminOrganizations).mockReturnValue(new Promise(() => undefined));
+    renderAt('/admin?tab=bogus');
+
+    expect(tab('Организации')).toHaveAttribute('aria-selected', 'true');
+    expect(adminApi.getAdminOrganizations).toHaveBeenCalledTimes(1);
+  });
+
+  it('arrow keys, Home and End move between tabs and the focus follows', () => {
+    vi.mocked(adminApi.getAdminOrganizations).mockReturnValue(new Promise(() => undefined));
+    const router = renderAt();
+
+    fireEvent.keyDown(tab('Организации'), { key: 'ArrowRight' });
+    expect(tab('Заявки на изменение')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Заявки на изменение')).toHaveFocus();
+    expect(tab('Заявки на изменение')).toHaveAttribute('tabindex', '0');
+    expect(tab('Организации')).toHaveAttribute('tabindex', '-1');
+
+    fireEvent.keyDown(tab('Заявки на изменение'), { key: 'ArrowLeft' });
+    fireEvent.keyDown(tab('Организации'), { key: 'ArrowLeft' });
+    expect(tab('Факты')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Факты')).toHaveFocus();
+    expect(router.state.location.search).toBe('?tab=facts');
+
+    fireEvent.keyDown(tab('Факты'), { key: 'Home' });
+    expect(tab('Организации')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(tab('Организации'), { key: 'End' });
+    expect(tab('Факты')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('shows the summary of all four statuses and the list with date and status', async () => {

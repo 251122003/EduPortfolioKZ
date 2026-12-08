@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as announcementsApi from '../../api/announcements';
 import { ApiError } from '../../api/http';
+import { ru } from '../../i18n/ru';
 import * as organizationsApi from '../../api/organizations';
 import { routes } from '../../router';
 import { useSessionStore } from '../../stores/sessionStore';
@@ -64,6 +65,19 @@ describe('HomePage', () => {
     expect(await screen.findByText('Пока нет подтверждённых организаций')).toBeInTheDocument();
     expect(announcementsApi.getAnnouncements).toHaveBeenCalledOnce();
     expect(organizationsApi.getPublicOrganizations).toHaveBeenCalledOnce();
+  });
+
+  it('shows the three steps of "How it works" with a decorative icon each', () => {
+    renderAt('/');
+
+    expect(ru.home.steps).toHaveLength(3);
+    for (const step of ru.home.steps) {
+      const heading = screen.getByRole('heading', { level: 3, name: step.title });
+      const item = heading.closest('li');
+      expect(item).not.toBeNull();
+      expect(within(item as HTMLElement).getByText(step.text)).toBeInTheDocument();
+      expect(item?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
   });
 
   it('links a verified organization to its public page', async () => {

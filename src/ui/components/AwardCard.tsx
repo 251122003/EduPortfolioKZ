@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { subjectText, useT } from '../../i18n';
 import type { StudentAward } from '../../types/api';
 import { awardTitle, formatDate } from '../format';
@@ -31,7 +32,22 @@ export function AwardCard({ award, actions }: AwardCardProps): ReactElement {
         <Detail label={t.awards.subject} value={subjectText(award.event.subject)} />
         <Detail label={t.awards.event} value={award.event.title} />
         <Detail label={t.awards.level} value={t.awards.levels[award.event.level]} />
-        <Detail label={t.awards.organization} value={award.organization.name} />
+        <Detail
+          label={t.awards.organization}
+          value={
+            // FE-28: only a verified organization has a public page; others would answer 404.
+            award.organization.status === 'verified' ? (
+              <Link
+                to={`/organizations/${encodeURIComponent(award.organization.id)}`}
+                className="text-primary underline underline-offset-2 hover:text-primary-dark"
+              >
+                {award.organization.name}
+              </Link>
+            ) : (
+              award.organization.name
+            )
+          }
+        />
         <Detail label={t.awards.date} value={formatDate(award.event.date)} />
         <Detail label={t.awards.documentNumber} value={award.documentNumber} mono />
         {revoked && award.revokeReason !== null && (

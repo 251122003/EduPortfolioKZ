@@ -15,7 +15,7 @@ export function makeAward(overrides: Partial<StudentAward> = {}): StudentAward {
       date: '2025-03-15',
       level: 'regional',
     },
-    organization: { name: 'Школа № 1', status: 'verified' },
+    organization: { id: 'org-1', name: 'Школа № 1', status: 'verified' },
     ...overrides,
   };
 }

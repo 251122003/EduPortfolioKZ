@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useT } from '../../i18n';
 import type { StudentAward } from '../../types/api';
 
@@ -21,14 +21,14 @@ export function StatusBadge({ status }: { status: AwardStatus }): ReactElement {
   );
 }
 
-/** One label and value of an award card; `mono` for document numbers. */
+/** One label and value of a card; `mono` for document numbers. `value` may be a link. */
 export function Detail({
   label,
   value,
   mono = false,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   mono?: boolean;
 }): ReactElement {
   return (

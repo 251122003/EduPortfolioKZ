@@ -14,7 +14,7 @@ function row(overrides: Partial<StudentAwardRow> = {}): StudentAwardRow {
       subject: 'mathematics',
       eventDate: new Date('2026-10-15T00:00:00.000Z'),
       level: 'regional',
-      organization: { name: 'Demo Olympiad Center', status: 'verified' },
+      organization: { id: 'org-1', name: 'Demo Olympiad Center', status: 'verified' },
     },
     changeRequests: [],
     ...overrides,
@@ -51,7 +51,7 @@ describe('StudentAwardsService', () => {
             date: '2026-10-15',
             level: 'regional',
           },
-          organization: { name: 'Demo Olympiad Center', status: 'verified' },
+          organization: { id: 'org-1', name: 'Demo Olympiad Center', status: 'verified' },
         },
       ],
     });

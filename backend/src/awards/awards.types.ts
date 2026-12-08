@@ -19,6 +19,8 @@ export interface StudentAward {
     level: 'school' | 'district' | 'regional' | 'national' | 'international';
   };
   organization: {
+    /** Link target of the public organization page (FE-28). */
+    id: string;
     name: string;
     status: 'pending' | 'verified' | 'rejected' | 'suspended';
   };

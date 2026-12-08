@@ -14,7 +14,7 @@ export interface StudentAwardRow {
     subject: string;
     eventDate: Date;
     level: EventLevel;
-    organization: { name: string; status: OrgStatus };
+    organization: { id: string; name: string; status: OrgStatus };
   };
   /** At most one: the latest approved revoke request. */
   changeRequests: { reason: string }[];
@@ -67,7 +67,7 @@ export class StudentAwardsRepository {
             subject: true,
             eventDate: true,
             level: true,
-            organization: { select: { name: true, status: true } },
+            organization: { select: { id: true, name: true, status: true } },
           },
         },
         changeRequests: {

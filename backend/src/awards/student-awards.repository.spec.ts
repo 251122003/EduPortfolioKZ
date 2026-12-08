@@ -39,6 +39,10 @@ describe('StudentAwardsRepository', () => {
     ]);
     expect(args.select).not.toHaveProperty('student');
     expect(args.select).not.toHaveProperty('studentId');
+    // FE-28: the organization id is the link target of its public page; nothing else of it.
+    expect(args.select.event).toMatchObject({
+      select: { organization: { select: { id: true, name: true, status: true } } },
+    });
     expect(args.select.changeRequests).toMatchObject({
       where: { type: 'revoke', status: 'approved' },
       take: 1,

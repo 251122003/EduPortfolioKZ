@@ -11,3 +11,10 @@
 body {
   @apply bg-page font-sans text-ink antialiased;
 }
+
+/* Printed pages (FE-29): white paper instead of the page tint. */
+@media print {
+  body {
+    background: white;
+  }
+}

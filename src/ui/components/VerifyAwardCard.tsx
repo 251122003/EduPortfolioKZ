@@ -24,13 +24,16 @@ export function VerifyAwardCard({ award, titleId }: VerifyAwardCardProps): React
   return (
     <article
       aria-labelledby={titleId}
-      className={`rounded-xl p-5 shadow-sm ${revoked ? 'border-2 border-red-600 bg-red-50' : 'bg-white'}`}
+      className={`break-inside-avoid rounded-xl p-5 shadow-sm print:shadow-none ${revoked ? 'border-2 border-red-600 bg-red-50' : 'bg-white print:border print:border-ink/40'}`}
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <h2 id={titleId} className="text-lg font-semibold">
           {awardTitle(award)}
         </h2>
-        <p className={`rounded-full px-3 py-1 text-sm font-semibold ${statusClass[award.status]}`}>
+        {/* On paper the colors may be gone: the mark becomes black text in a frame. */}
+        <p
+          className={`rounded-full px-3 py-1 text-sm font-semibold ${statusClass[award.status]} print:border print:border-current print:bg-transparent print:text-ink`}
+        >
           <span className="sr-only">{t.awards.statusLabel}: </span>
           {t.verify.status[award.status]}
         </p>

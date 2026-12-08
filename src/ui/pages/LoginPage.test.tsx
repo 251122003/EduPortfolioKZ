@@ -122,7 +122,35 @@ describe('LoginPage', () => {
     fireEvent.click(submitButton());
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/me'));
-    expect(authApi.login).toHaveBeenCalledWith({ phone: '+7 701 234 56 78', password: 'secret123' });
+    expect(authApi.login).toHaveBeenCalledWith({ phone: '+77012345678', password: 'secret123' });
+  });
+
+  it.each(['87011234567', '+77011234567', '7011234567'])(
+    'shows the phone %s as +7 701 123 45 67 and sends +77011234567',
+    async (phone) => {
+      vi.mocked(authApi.login).mockResolvedValue({ userId: 'u1', role: 'student' });
+      vi.mocked(authApi.getMe).mockResolvedValue(student);
+      renderLogin();
+      type('Телефон', phone);
+      expect(screen.getByLabelText('Телефон')).toHaveValue('+7 701 123 45 67');
+      type('Пароль', 'secret123');
+      fireEvent.click(submitButton());
+
+      await waitFor(() =>
+        expect(authApi.login).toHaveBeenCalledWith({ phone: '+77011234567', password: 'secret123' }),
+      );
+    },
+  );
+
+  it('does not send an incomplete phone', () => {
+    renderLogin();
+    type('Телефон', '+7701123');
+    type('Пароль', 'secret123');
+    fireEvent.click(submitButton());
+
+    expect(screen.getByLabelText('Телефон')).toHaveValue('+7 701 123');
+    expect(screen.getByLabelText('Телефон')).toHaveAccessibleDescription(/Нужен номер Казахстана/);
+    expect(authApi.login).not.toHaveBeenCalled();
   });
 
   it('signs organization staff in with email and opens the organization page', async () => {

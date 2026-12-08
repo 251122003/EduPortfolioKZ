@@ -22,12 +22,36 @@ export type {
 export const eventLevels = ['school', 'district', 'regional', 'national', 'international'] as const;
 export const awardTypes = ['diploma', 'certificate'] as const;
 
+// Same shape as the CHECK events_registration_url_https in the BE-32 migration (there `~*`,
+// so the prefix is case-insensitive here too): https://, a non-empty host part, no whitespace.
+// Whitespace is refused rather than left to the URL parser, which would encode it while the
+// database refuses it.
+const httpsUrlShape = /^https:\/\/[^/?#\s]+([/?#]\S*)?$/i;
+
+/** An absolute HTTPS URL that the URL parser accepts, with a non-empty hostname. */
+function isHttpsUrl(value: string): boolean {
+  if (!httpsUrlShape.test(value) || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === 'https:' && url.hostname !== '';
+}
+
 export const createEventSchema = z.object({
   title: z.string().trim().min(1).max(255),
   // YYYY-MM-DD with a real day (no 2026-02-30).
   date: z.iso.date(),
   level: z.enum(eventLevels),
   subject: z.string().trim().min(1).max(100),
+  // Announcement fields (BE-32): all optional, so a body with only the four fields above stays valid.
+  description: z.string().trim().min(1).max(2000).optional(),
+  registrationUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine(isHttpsUrl, { message: 'Must be an absolute https:// URL with a host' })
+    .optional(),
+  registrationDeadline: z.iso.date().optional(),
+  // No coercion: the string "false" is refused.
+  showInAnnouncements: z.boolean().default(false),
 });
 
 // SMALLINT column with CHECK (place > 0).

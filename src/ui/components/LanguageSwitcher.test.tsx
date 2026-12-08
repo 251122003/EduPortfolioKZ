@@ -16,6 +16,16 @@ vi.mock('../../api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+// The home page loads the announcements (BE-32); their block has its own tests.
+vi.mock('../../api/announcements', () => ({
+  getAnnouncements: () => Promise.resolve({ announcements: [] }),
+}));
+
+// The home page also lists verified organizations (FE-27); their block has its own tests.
+vi.mock('../../api/organizations', () => ({
+  getPublicOrganizations: () => Promise.resolve({ organizations: [] }),
+}));
+
 const STORAGE_KEY = 'eduportfolio.language';
 const ruTitle = 'Все дипломы и сертификаты студента в одном месте';
 
@@ -33,7 +43,7 @@ async function reload(): Promise<void> {
 }
 
 function switcher(name: string): HTMLElement {
-  return screen.getByRole('group', { name });
+  return within(screen.getByRole('banner')).getByRole('group', { name });
 }
 
 describe('language switcher', () => {
@@ -60,7 +70,7 @@ describe('language switcher', () => {
   it('switches the page texts to Kazakh and back', () => {
     renderHome();
 
-    fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'ҚАЗ' }));
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(kk.home.title);
     expect(screen.getByRole('link', { name: kk.nav.login })).toHaveAttribute('href', '/login');
@@ -69,7 +79,7 @@ describe('language switcher', () => {
       'true',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'РУС' }));
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'РУС' }));
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(ruTitle);
     expect(screen.getByRole('link', { name: 'Войти' })).toBeInTheDocument();
@@ -79,16 +89,16 @@ describe('language switcher', () => {
     renderHome();
     expect(document.documentElement.lang).toBe('ru');
 
-    fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'ҚАЗ' }));
     expect(document.documentElement.lang).toBe('kk');
 
-    fireEvent.click(screen.getByRole('button', { name: 'РУС' }));
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'РУС' }));
     expect(document.documentElement.lang).toBe('ru');
   });
 
   it('keeps the choice after a reload', async () => {
     renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'ҚАЗ' }));
     expect(localStorage.getItem(STORAGE_KEY)).toBe('kk');
     // Forget the choice in memory: after the reload only localStorage can bring Kazakh back.
     useLanguageStore.setState({ language: 'ru' });
@@ -115,7 +125,7 @@ describe('language switcher', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(ruTitle);
     expect(document.documentElement.lang).toBe('ru');
 
-    fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'ҚАЗ' }));
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(kk.home.title);
     expect(document.documentElement.lang).toBe('kk');

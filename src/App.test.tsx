@@ -14,6 +14,11 @@ vi.mock('./api/auth', () => ({
   resendOtp: vi.fn(),
 }));
 
+// The home page loads the announcements (BE-32); their block has its own tests.
+vi.mock('./api/announcements', () => ({
+  getAnnouncements: () => Promise.resolve({ announcements: [] }),
+}));
+
 describe('App', () => {
   it('checks the session on start and renders the home page', async () => {
     vi.mocked(authApi.getMe).mockRejectedValue(new ApiError(401, 'UNAUTHORIZED', 'Sign in required'));

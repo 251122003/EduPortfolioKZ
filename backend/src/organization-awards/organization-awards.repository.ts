@@ -9,7 +9,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { DbClient } from '../prisma/transaction-runner.js';
 
-export interface EventRow {
+/** The fields an event keeps when an award edit copies it with a new title (UC-4 A1). */
+export interface EventCoreRow {
   id: string;
   title: string;
   eventDate: Date;
@@ -17,12 +18,38 @@ export interface EventRow {
   subject: string;
 }
 
+/** A whole event as POST /events and GET /events return it, with the announcement fields (BE-32). */
+export interface EventRow extends EventCoreRow {
+  description: string | null;
+  registrationUrl: string | null;
+  registrationDeadline: Date | null;
+  showInAnnouncements: boolean;
+}
+
+/** An announced event as the public GET /announcements reads it (BE-32). */
+export interface AnnouncementRow {
+  id: string;
+  title: string;
+  eventDate: Date;
+  level: EventLevel;
+  subject: string;
+  description: string | null;
+  registrationUrl: string | null;
+  registrationDeadline: Date | null;
+  organization: { name: string };
+}
+
+/** Every field is required, so each caller says explicitly what the announcement fields are. */
 export interface NewEvent {
   organizationId: string;
   title: string;
   eventDate: Date;
   level: EventLevel;
   subject: string;
+  description: string | null;
+  registrationUrl: string | null;
+  registrationDeadline: Date | null;
+  showInAnnouncements: boolean;
 }
 
 /** An award row with only the fields the organization may see: no IIN, phone or hashes. */
@@ -55,7 +82,8 @@ export interface AwardForUpdateRow {
   place: number | null;
   documentNumber: string;
   status: AwardStatus;
-  event: EventRow;
+  // Without the announcement fields: a copy of the event must not take them over.
+  event: EventCoreRow;
 }
 
 /** Fields PATCH /awards/:id may change; an absent key is left as it is. */
@@ -68,12 +96,20 @@ export interface AwardChanges {
 /** updated, or why not: the status is no longer editable, or the document number is taken. */
 export type AwardUpdateResult = 'updated' | 'conflict' | 'duplicate';
 
-const eventSelect = {
+const eventCoreSelect = {
   id: true,
   title: true,
   eventDate: true,
   level: true,
   subject: true,
+} as const;
+
+const eventSelect = {
+  ...eventCoreSelect,
+  description: true,
+  registrationUrl: true,
+  registrationDeadline: true,
+  showInAnnouncements: true,
 } as const;
 
 const awardSelect = {
@@ -112,6 +148,34 @@ export class OrganizationAwardsRepository {
       where: { organizationId },
       orderBy: [{ eventDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
       select: eventSelect,
+    });
+  }
+
+  /**
+   * Public announcements (BE-32): events flagged for announcements, dated strictly after
+   * `afterDay` (a calendar day as midnight UTC, compared with the DATE column), of organizations
+   * that are verified at the moment of the query. All three conditions are in one WHERE.
+   * Nearest event first; created_at and id keep the order stable within a day. No limit.
+   */
+  listAnnouncements(afterDay: Date): Promise<AnnouncementRow[]> {
+    return this.prisma.event.findMany({
+      where: {
+        showInAnnouncements: true,
+        eventDate: { gt: afterDay },
+        organization: { status: 'verified' },
+      },
+      orderBy: [{ eventDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        title: true,
+        eventDate: true,
+        level: true,
+        subject: true,
+        description: true,
+        registrationUrl: true,
+        registrationDeadline: true,
+        organization: { select: { name: true } },
+      },
     });
   }
 
@@ -186,7 +250,7 @@ export class OrganizationAwardsRepository {
         place: true,
         documentNumber: true,
         status: true,
-        event: { select: eventSelect },
+        event: { select: eventCoreSelect },
       },
     });
   }

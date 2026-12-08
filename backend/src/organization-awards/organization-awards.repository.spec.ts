@@ -100,6 +100,67 @@ describe('OrganizationAwardsRepository', () => {
     );
   });
 
+  // BE-32: POST /events and GET /events return the announcement fields.
+  const eventFields = {
+    id: true,
+    title: true,
+    eventDate: true,
+    level: true,
+    subject: true,
+    description: true,
+    registrationUrl: true,
+    registrationDeadline: true,
+    showInAnnouncements: true,
+  };
+
+  it('creates and lists events with the announcement fields', async () => {
+    const data = {
+      organizationId: 'org-1',
+      title: 'Olympiad',
+      eventDate: new Date('2026-10-15'),
+      level: 'regional' as const,
+      subject: 'mathematics',
+      description: null,
+      registrationUrl: null,
+      registrationDeadline: null,
+      showInAnnouncements: false,
+    };
+    await repository.createEvent(data, db);
+    expect(prisma.event.create).toHaveBeenCalledWith({ data, select: eventFields });
+
+    prisma.event.findMany.mockResolvedValue([]);
+    await repository.listEvents('org-1');
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ select: eventFields }),
+    );
+  });
+
+  it('lists announcements with all three conditions in one query, nearest first, no limit', async () => {
+    prisma.event.findMany.mockResolvedValue([]);
+    const afterDay = new Date('2026-12-08T00:00:00.000Z');
+    await repository.listAnnouncements(afterDay);
+    expect(prisma.event.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.event.findMany).toHaveBeenCalledWith({
+      where: {
+        showInAnnouncements: true,
+        eventDate: { gt: afterDay },
+        organization: { status: 'verified' },
+      },
+      orderBy: [{ eventDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        title: true,
+        eventDate: true,
+        level: true,
+        subject: true,
+        description: true,
+        registrationUrl: true,
+        registrationDeadline: true,
+        organization: { select: { name: true } },
+      },
+    });
+  });
+
   describe('findAwardForUpdate', () => {
     it('locks the row with FOR UPDATE before reading it', async () => {
       prisma.$queryRaw.mockResolvedValue([{ id: 'award-1' }]);
@@ -115,6 +176,10 @@ describe('OrganizationAwardsRepository', () => {
       expect(args.where).toEqual({ id: 'award-1' });
       expect(args.select).not.toHaveProperty('student');
       expect(args.select).not.toHaveProperty('studentId');
+      // A copy of the event made from this row must not take over the announcement (BE-32).
+      expect(args.select.event).toEqual({
+        select: { id: true, title: true, eventDate: true, level: true, subject: true },
+      });
     });
 
     it('returns null for an unknown id without a second read', async () => {

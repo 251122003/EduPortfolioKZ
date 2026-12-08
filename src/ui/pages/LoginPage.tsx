@@ -4,8 +4,10 @@ import { errorText, getT, useT } from '../../i18n';
 import { loginTargetFor } from '../../routing/loginTarget';
 import { useSessionStore } from '../../stores/sessionStore';
 import type { LoginRequest } from '../../types/api';
+import { isCompletePhone, toApiPhone } from '../../validation/phone';
 import { FormAlert, FormField, SubmitButton } from '../components/FormField';
 import { PageTitle } from '../components/PageTitle';
+import { PhoneField } from '../components/PhoneField';
 
 type LoginTab = 'student' | 'staff';
 const tabs: LoginTab[] = ['student', 'staff'];
@@ -28,8 +30,7 @@ function validate(tab: LoginTab, login: string, password: string): LoginErrors {
   const t = getT();
   const errors: LoginErrors = {};
   if (tab === 'student') {
-    const digits = login.replace(/\D/g, '').length;
-    if (digits !== 10 && digits !== 11) errors.login = t.register.phoneInvalid;
+    if (!isCompletePhone(login)) errors.login = t.register.phoneInvalid;
   } else if (login.trim() === '') {
     errors.login = t.form.required;
   }
@@ -38,7 +39,7 @@ function validate(tab: LoginTab, login: string, password: string): LoginErrors {
 }
 
 function bodyFor(tab: LoginTab, login: string, password: string): LoginRequest {
-  return tab === 'student' ? { phone: login.trim(), password } : { login: login.trim(), password };
+  return tab === 'student' ? { phone: toApiPhone(login), password } : { login: login.trim(), password };
 }
 
 export function LoginPage(): ReactElement {
@@ -134,16 +135,14 @@ export function LoginPage(): ReactElement {
         <div id="login-panel" role="tabpanel" aria-labelledby={`login-tab-${tab}`}>
           <form noValidate onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
             {tab === 'student' ? (
-              <FormField
+              <PhoneField
                 key="phone"
                 id="login-login"
                 label={t.login.phone}
                 hint={t.login.phoneHint}
                 error={errors.login}
                 value={login}
-                onChange={(event) => setLogin(event.target.value)}
-                type="tel"
-                autoComplete="tel"
+                onChange={setLogin}
                 required
               />
             ) : (

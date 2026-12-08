@@ -24,6 +24,7 @@ describe('UC-2 controllers', () => {
       date: '2026-10-15',
       level: 'school' as const,
       subject: 'S',
+      showInAnnouncements: false,
     };
     await events.create(user, event);
     expect(service.createEvent).toHaveBeenCalledWith('user-1', event);

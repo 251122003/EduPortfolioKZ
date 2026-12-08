@@ -1,10 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './http';
-import { getPublicOrganization } from './organizations';
+import { getPublicOrganization, getPublicOrganizations } from './organizations';
 
 describe('public organizations API', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('sends GET /api/organizations for the list', async () => {
+    const body = { organizations: [{ id: 'o1', name: 'Школа №1', type: 'school' }] };
+    const fetchFn = vi.fn().mockResolvedValue(Response.json(body));
+    vi.stubGlobal('fetch', fetchFn);
+
+    await expect(getPublicOrganizations()).resolves.toEqual(body);
+    expect(fetchFn).toHaveBeenCalledWith('/api/organizations', expect.anything());
   });
 
   it('sends GET /api/organizations/:id with the id encoded', async () => {

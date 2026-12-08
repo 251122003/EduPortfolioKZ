@@ -7,6 +7,7 @@ import { errorText, getT, useT } from '../../i18n';
 import { useLanguageStore } from '../../stores/languageStore';
 import type { GuardianRelation } from '../../types/api';
 import { checkIin, type IinCheck, isMinorIin, normalizeIin } from '../../validation/iin';
+import { isCompletePhone, toApiPhone } from '../../validation/phone';
 import {
   CheckboxField,
   FormAlert,
@@ -15,6 +16,7 @@ import {
   SubmitButton,
 } from '../components/FormField';
 import { PageTitle } from '../components/PageTitle';
+import { PhoneField } from '../components/PhoneField';
 
 interface RegisterValues {
   iin: string;
@@ -33,7 +35,7 @@ interface GuardianValues {
   guardianConsent: boolean;
 }
 
-type TextField = Exclude<keyof RegisterValues, 'consent'>;
+type TextField = Exclude<keyof RegisterValues, 'consent' | 'phone'>;
 type FieldName = keyof RegisterValues | keyof GuardianValues;
 type FieldErrors = Partial<Record<FieldName, string>>;
 
@@ -102,7 +104,8 @@ function withoutGuardianErrors(errors: FieldErrors): FieldErrors {
   return rest;
 }
 
-// The IIN is checked as on the server (src/validation/iin.ts); the phone operator only by the server.
+// The IIN is checked as on the server (src/validation/iin.ts); the phone needs all 10 digits
+// (src/validation/phone.ts), its operator is checked by the server.
 function validate(values: RegisterValues, guardian: GuardianValues, showGuardian: boolean): FieldErrors {
   const t = getT();
   const errors: FieldErrors = {};
@@ -110,8 +113,7 @@ function validate(values: RegisterValues, guardian: GuardianValues, showGuardian
   if (iinCheck !== 'ok') errors.iin = iinErrors()[iinCheck];
   if (values.lastName.trim() === '') errors.lastName = t.form.required;
   if (values.firstName.trim() === '') errors.firstName = t.form.required;
-  const phoneDigits = values.phone.replace(/\D/g, '').length;
-  if (phoneDigits !== 10 && phoneDigits !== 11) errors.phone = t.register.phoneInvalid;
+  if (!isCompletePhone(values.phone)) errors.phone = t.register.phoneInvalid;
   if (values.password.length < 8) errors.password = t.register.passwordTooShort;
   if (showGuardian) {
     const texts = guardianErrors();
@@ -203,7 +205,7 @@ export function RegisterPage(): ReactElement {
       const { otpId } = await registerStudent({
         iin: normalizeIin(values.iin),
         fullName: fullNameOf(values),
-        phone: values.phone.trim(),
+        phone: toApiPhone(values.phone),
         password: values.password,
         locale: language,
         // validate() stops the form without the checkbox, so consent is always true here.
@@ -282,15 +284,13 @@ export function RegisterPage(): ReactElement {
           onChange={setText('middleName')}
           autoComplete="additional-name"
         />
-        <FormField
+        <PhoneField
           id={fieldId('phone')}
           label={t.register.phone}
           hint={t.register.phoneHint}
           error={fieldErrors.phone}
           value={values.phone}
-          onChange={setText('phone')}
-          type="tel"
-          autoComplete="tel"
+          onChange={(phone) => setValues((current) => ({ ...current, phone }))}
           required
         />
         <FormField
@@ -358,6 +358,18 @@ export function RegisterPage(): ReactElement {
           }}
           required
         />
+        {/* Outside the label, so following the link never ticks the box. A new tab keeps the
+            entered data: it lives only in this component and is never put in storage. */}
+        <p className="-mt-2 pl-8 text-sm">
+          <Link
+            to="/privacy"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline hover:text-primary-dark"
+          >
+            {t.register.privacyLink} <span className="sr-only">{t.home.opensInNewTab}</span>
+          </Link>
+        </p>
         <FormAlert message={formError} />
         <SubmitButton busy={submitting}>{t.register.submit}</SubmitButton>
       </form>

@@ -141,7 +141,7 @@ describe('ChangeRequestForm (FE-22)', () => {
     expect(changeRequestsApi.createChangeRequest).not.toHaveBeenCalled();
   });
 
-  it('requires the name and a phone with 10 or 11 digits', async () => {
+  it('requires the name and a full phone', async () => {
     render(<OrgAwardsContainer />);
     await openForm();
     fillChangeIin();
@@ -166,7 +166,7 @@ describe('ChangeRequestForm (FE-22)', () => {
         awardId: 'oa1',
         type: 'change_iin',
         reason: 'Ошибка в ИИН',
-        payload: { iin: IIN, fullName: 'Петров Пётр', phone: PHONE },
+        payload: { iin: IIN, fullName: 'Петров Пётр', phone: '+77012345678' },
       }),
     );
     await screen.findByText('Заявка отправлена и ждёт решения администратора');
@@ -174,6 +174,25 @@ describe('ChangeRequestForm (FE-22)', () => {
     expect(document.body.innerHTML).not.toContain('234 56 78');
     expect(JSON.stringify(useChangeRequestsStore.getState())).not.toContain('500125');
   });
+
+  it.each(['87011234567', '+77011234567', '7011234567'])(
+    'shows the phone %s as +7 701 123 45 67 and sends +77011234567',
+    async (phone) => {
+      vi.mocked(changeRequestsApi.createChangeRequest).mockResolvedValue(makeOrgChangeRequest({ type: 'change_iin' }));
+      render(<OrgAwardsContainer />);
+      await openForm();
+      fillChangeIin();
+      change('Телефон участника', phone);
+      expect(screen.getByLabelText('Телефон участника')).toHaveValue('+7 701 123 45 67');
+      submit();
+
+      await waitFor(() =>
+        expect(changeRequestsApi.createChangeRequest).toHaveBeenCalledWith(
+          expect.objectContaining({ payload: { iin: IIN, fullName: 'Петров Пётр', phone: '+77011234567' } }),
+        ),
+      );
+    },
+  );
 
   it('clears the participant fields when the type goes back to revoke', async () => {
     vi.mocked(changeRequestsApi.createChangeRequest).mockResolvedValue(makeOrgChangeRequest());

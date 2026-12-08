@@ -15,9 +15,11 @@ export type {
 } from '../../backend/src/auth/auth.types';
 export type { StudentAward, StudentAwardsResponse } from '../../backend/src/awards/awards.types';
 export type {
+  AnnouncementsResponse,
   AwardTypeName,
   CreateAwardRequest,
   CreateEventRequest,
+  EventAnnouncement,
   EventLevelName,
   OrganizationAward,
   OrganizationAwardsResponse,

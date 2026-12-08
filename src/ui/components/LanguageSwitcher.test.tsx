@@ -21,6 +21,11 @@ vi.mock('../../api/announcements', () => ({
   getAnnouncements: () => Promise.resolve({ announcements: [] }),
 }));
 
+// The home page also lists verified organizations (FE-27); their block has its own tests.
+vi.mock('../../api/organizations', () => ({
+  getPublicOrganizations: () => Promise.resolve({ organizations: [] }),
+}));
+
 const STORAGE_KEY = 'eduportfolio.language';
 const ruTitle = 'Все дипломы и сертификаты студента в одном месте';
 

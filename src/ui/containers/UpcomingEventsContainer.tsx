@@ -3,6 +3,7 @@ import { getAnnouncements } from '../../api/announcements';
 import { useT } from '../../i18n';
 import type { EventAnnouncement } from '../../types/api';
 import { AnnouncementCard } from '../components/AnnouncementCard';
+import { EmptyIllustration } from '../components/EmptyIllustration';
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'done'; announcements: EventAnnouncement[] };
 
@@ -59,7 +60,12 @@ export function UpcomingEventsContainer(): ReactElement {
       </div>
     );
   } else if (state.announcements.length === 0) {
-    body = <p className="rounded-lg bg-white px-4 py-6 text-center text-ink/70 shadow-sm">{t.home.upcomingEmpty}</p>;
+    body = (
+      <div className="space-y-3 rounded-lg bg-white px-4 py-6 text-center shadow-sm">
+        <EmptyIllustration />
+        <p className="text-ink/70">{t.home.upcomingEmpty}</p>
+      </div>
+    );
   } else {
     body = (
       <ul aria-label={t.home.upcomingListLabel} className="grid gap-4 sm:grid-cols-2">

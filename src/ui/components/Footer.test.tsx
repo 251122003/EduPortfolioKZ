@@ -21,6 +21,11 @@ vi.mock('../../api/announcements', () => ({
   getAnnouncements: () => Promise.resolve({ announcements: [] }),
 }));
 
+// The home page also lists verified organizations (FE-27); their block has its own tests.
+vi.mock('../../api/organizations', () => ({
+  getPublicOrganizations: () => Promise.resolve({ organizations: [] }),
+}));
+
 function renderAt(path: string): ReturnType<typeof createMemoryRouter> {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);

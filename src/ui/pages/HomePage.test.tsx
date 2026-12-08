@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as announcementsApi from '../../api/announcements';
 import { ApiError } from '../../api/http';
+import * as organizationsApi from '../../api/organizations';
 import { routes } from '../../router';
 import { useSessionStore } from '../../stores/sessionStore';
 import { makeAnnouncement } from '../../test/announcements';
@@ -21,6 +22,11 @@ vi.mock('../../api/announcements', () => ({
   getAnnouncements: vi.fn(),
 }));
 
+vi.mock('../../api/organizations', () => ({
+  getPublicOrganizations: vi.fn(),
+  getPublicOrganization: vi.fn(),
+}));
+
 function renderAt(path: string): void {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);
@@ -30,6 +36,8 @@ describe('HomePage', () => {
   beforeEach(() => {
     vi.mocked(announcementsApi.getAnnouncements).mockReset();
     vi.mocked(announcementsApi.getAnnouncements).mockResolvedValue({ announcements: [] });
+    vi.mocked(organizationsApi.getPublicOrganizations).mockReset();
+    vi.mocked(organizationsApi.getPublicOrganizations).mockResolvedValue({ organizations: [] });
     useSessionStore.setState({ user: null, checked: true, loading: false, error: null });
   });
 
@@ -42,8 +50,31 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Предстоящие соревнования' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Для кого' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Как это работает' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Подтверждённые организации' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Частые вопросы' })).toBeInTheDocument();
     expect(await screen.findByText('Пока нет анонсов предстоящих соревнований')).toBeInTheDocument();
+    expect(await screen.findByText('Пока нет подтверждённых организаций')).toBeInTheDocument();
     expect(announcementsApi.getAnnouncements).toHaveBeenCalledOnce();
+    expect(organizationsApi.getPublicOrganizations).toHaveBeenCalledOnce();
+  });
+
+  it('links a verified organization to its public page', async () => {
+    vi.mocked(organizationsApi.getPublicOrganizations).mockResolvedValue({
+      organizations: [{ id: 'o1', name: 'Школа № 1', type: 'school' }],
+    });
+    renderAt('/');
+
+    const list = await screen.findByRole('list', { name: 'Список подтверждённых организаций' });
+    expect(within(list).getByRole('link', { name: /Школа № 1/ })).toHaveAttribute('href', '/organizations/o1');
+  });
+
+  it('a failed organizations load leaves the rest of the page working', async () => {
+    vi.mocked(organizationsApi.getPublicOrganizations).mockRejectedValue(new ApiError(500, 'INTERNAL', 'x'));
+    renderAt('/');
+
+    expect(await screen.findByText('Не удалось загрузить список организаций')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Частые вопросы' })).toBeInTheDocument();
   });
 
   it('shows an announcement on the home page without signing in', async () => {

@@ -190,6 +190,15 @@ export const ru = {
     documentNumber: 'Номер документа',
     revokeReason: 'Причина отзыва',
     statusLabel: 'Статус',
+    // BE-33: confirmation PDF of one award with a QR code (a new 365-day share link).
+    pdf: {
+      download: 'Скачать PDF',
+      preparing: 'Готовим PDF…',
+      hint: 'В PDF будет QR-код: для него создаётся ссылка на 365 дней, она появится в «Моих ссылках»',
+      consentRequired: 'Чтобы скачать PDF с QR-кодом, нужно согласие родителя или опекуна',
+      notFound: 'Награда не найдена. Обновите страницу',
+      revoked: 'Награда отозвана, PDF недоступен. Обновите страницу',
+    },
     type: {
       diploma: 'Диплом',
       certificate: 'Сертификат',

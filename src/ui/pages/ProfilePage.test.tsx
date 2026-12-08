@@ -23,6 +23,8 @@ vi.mock('../../api/auth', () => ({
 
 vi.mock('../../api/awards', () => ({
   getMyAwards: vi.fn(),
+  // The PDF button itself is tested in DownloadCertificateButton.test.tsx.
+  downloadAwardCertificate: vi.fn(),
 }));
 
 // The "share awards" block under the list loads the links (tested in ShareLinksContainer.test.tsx).
@@ -86,6 +88,24 @@ describe('ProfilePage', () => {
     expect(within(summary).getByText('Действительных').nextElementSibling).toHaveTextContent('2');
     expect(screen.getByRole('article', { name: 'Диплом · 2 место' })).toHaveTextContent('Исправлен');
     expect(screen.getByRole('article', { name: 'Сертификат' })).toHaveTextContent('Отозван');
+  });
+
+  it('offers "Download PDF" on every award except a revoked one', async () => {
+    vi.mocked(awardsApi.getMyAwards).mockResolvedValue({
+      awards: [
+        makeAward({ id: 'a1', status: 'active' }),
+        makeAward({ id: 'a2', status: 'corrected', place: 2 }),
+        makeAward({ id: 'a3', status: 'revoked', type: 'certificate', place: null }),
+      ],
+    });
+    renderProfile();
+
+    const active = await screen.findByRole('article', { name: 'Диплом · 1 место' });
+    const corrected = screen.getByRole('article', { name: 'Диплом · 2 место' });
+    const revoked = screen.getByRole('article', { name: 'Сертификат' });
+    expect(within(active).getByRole('button', { name: 'Скачать PDF' })).toBeEnabled();
+    expect(within(corrected).getByRole('button', { name: 'Скачать PDF' })).toBeEnabled();
+    expect(within(revoked).queryByRole('button', { name: 'Скачать PDF' })).not.toBeInTheDocument();
   });
 
   it('shows a message when there are no awards', async () => {

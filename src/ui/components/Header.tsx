@@ -1,15 +1,15 @@
 import type { ReactElement } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { errorText, useT } from '../../i18n';
+import { homePathFor } from '../../routing/loginTarget';
 import type { Language } from '../../stores/languageStore';
+import type { UserRoleName } from '../../types/api';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface HeaderProps {
   isLoggedIn: boolean;
-  /** "My profile" link: students only, other roles have no /me page. */
-  showProfile: boolean;
-  /** "Admin panel" link: admins only. */
-  showAdmin: boolean;
+  /** Role of the signed-in user: shows the link to that role's own area. null for a guest. */
+  role: UserRoleName | null;
   busy: boolean;
   /** Error code of a failed logout; null when there is nothing to show. */
   error: string | null;
@@ -23,8 +23,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
 
 export function Header({
   isLoggedIn,
-  showProfile,
-  showAdmin,
+  role,
   busy,
   error,
   onLogout,
@@ -49,14 +48,9 @@ export function Header({
           <NavLink to="/" end className={navLinkClass}>
             {t.nav.home}
           </NavLink>
-          {showProfile && (
-            <NavLink to="/me" className={navLinkClass}>
-              {t.nav.profile}
-            </NavLink>
-          )}
-          {showAdmin && (
-            <NavLink to="/admin" className={navLinkClass}>
-              {t.nav.admin}
+          {role !== null && (
+            <NavLink to={homePathFor(role)} className={navLinkClass}>
+              {t.nav.cabinet[role]}
             </NavLink>
           )}
           {isLoggedIn ? (

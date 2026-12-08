@@ -305,7 +305,7 @@ describe('AdminPage', () => {
     vi.mocked(adminApi.getAdminOrganizations).mockReturnValue(new Promise(() => undefined));
     renderAt();
 
-    expect(screen.getByRole('link', { name: 'Панель администратора' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: 'Админ-панель' })).toHaveAttribute('href', '/admin');
     expect(screen.queryByRole('link', { name: 'Мой профиль' })).not.toBeInTheDocument();
   });
 });
@@ -321,7 +321,7 @@ describe('/admin role guard', () => {
     const router = renderAt();
 
     expect(router.state.location.pathname).toBe('/me');
-    expect(screen.queryByRole('link', { name: 'Панель администратора' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Админ-панель' })).not.toBeInTheDocument();
     expect(adminApi.getAdminOrganizations).not.toHaveBeenCalled();
   });
 
@@ -330,7 +330,7 @@ describe('/admin role guard', () => {
     const router = renderAt();
 
     expect(router.state.location.pathname).toBe('/org');
-    expect(screen.queryByRole('link', { name: 'Панель администратора' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Админ-панель' })).not.toBeInTheDocument();
     expect(adminApi.getAdminOrganizations).not.toHaveBeenCalled();
   });
 
@@ -339,6 +339,6 @@ describe('/admin role guard', () => {
 
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.state).toEqual({ from: '/admin' });
-    expect(screen.queryByRole('link', { name: 'Панель администратора' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Админ-панель' })).not.toBeInTheDocument();
   });
 });

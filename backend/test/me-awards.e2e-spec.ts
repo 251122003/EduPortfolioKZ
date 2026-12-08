@@ -187,7 +187,7 @@ describe('Student awards (e2e)', () => {
             date: '2026-04-20',
             level: 'national',
           },
-          organization: { name: `E2E Center ${run}`, status: 'verified' },
+          organization: { id: organization.id, name: `E2E Center ${run}`, status: 'verified' },
         },
         {
           id: expect.any(String),
@@ -202,7 +202,7 @@ describe('Student awards (e2e)', () => {
             date: '2025-03-01',
             level: 'school',
           },
-          organization: { name: `E2E Center ${run}`, status: 'verified' },
+          organization: { id: organization.id, name: `E2E Center ${run}`, status: 'verified' },
         },
       ],
     });

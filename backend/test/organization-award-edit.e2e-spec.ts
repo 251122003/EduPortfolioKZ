@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { SMS_SENDER } from '../src/auth/sms/sms-sender.js';
 import type { StudentAwardsResponse } from '../src/awards/awards.types.js';
+import { IdentityCrypto } from '../src/common/identity/identity-crypto.js';
 import { iinCheckDigit } from '../src/common/identity/iin.js';
 import type { OrgStatus } from '../src/generated/prisma/client.js';
 import type {
@@ -22,6 +23,10 @@ import { InMemorySmsSender } from './support/in-memory-sms-sender.js';
 // (valid check digit, belong to nobody), because awards and the audit log cannot be deleted.
 const PASSWORD = 'Correct-Horse-1';
 const FULL_NAME = 'Түзетова Мадина';
+// The synthetic IIN space is small (about 9 000 numbers) and shared with other e2e files, and the
+// local database keeps the students of earlier runs. A random IIN that already belongs to another
+// record gives 409 PARTICIPANT_DATA_MISMATCH, so a participant gets an IIN that is still free.
+const MAX_IIN_ATTEMPTS = 100;
 
 /** A random synthetic IIN of an adult born on 1 January 2007 (2000s century digit). */
 function syntheticIin(): string {
@@ -66,6 +71,7 @@ interface Participant {
 describe('Organization edits its own award (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
+  let crypto: IdentityCrypto;
   let passwordHash: string;
   const sms = new InMemorySmsSender();
   const run = randomUUID().slice(0, 8);
@@ -87,6 +93,7 @@ describe('Organization edits its own award (e2e)', () => {
     configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
+    crypto = app.get(IdentityCrypto);
     passwordHash = await argon2.hash(PASSWORD);
     vi.spyOn(process.stdout, 'write').mockImplementation(capture);
     vi.spyOn(process.stderr, 'write').mockImplementation(capture);
@@ -160,8 +167,9 @@ describe('Organization edits its own award (e2e)', () => {
   async function createAward(
     cookie: string,
     eventId: string,
-    participant: Participant = newParticipant(),
+    given?: Participant,
   ): Promise<OrganizationAward> {
+    const participant = given ?? (await newParticipant());
     const response = await request(app.getHttpServer())
       .post(`/api/events/${eventId}/awards`)
       .set('Cookie', cookie)
@@ -173,14 +181,33 @@ describe('Organization edits its own award (e2e)', () => {
         place: 1,
         documentNumber: `EDIT-${run}-${randomUUID().slice(0, 8)}`,
       })
+      // On an unexpected answer: only the HTTP status and error.code, never the request data.
+      .expect((res) => {
+        if (res.status !== 201) {
+          const body = res.body as { error?: { code?: unknown } };
+          throw new Error(`createAward: HTTP ${res.status}, error.code ${String(body.error?.code)}`);
+        }
+      })
       .expect(201);
     return response.body as OrganizationAward;
   }
 
-  function newParticipant(): Participant {
-    const participant = { iin: syntheticIin(), phone: syntheticPhone() };
-    participants.push(participant);
-    return participant;
+  /** A participant whose IIN no student has yet, neither from this run nor from earlier ones. */
+  async function newParticipant(): Promise<Participant> {
+    for (let attempt = 0; attempt < MAX_IIN_ATTEMPTS; attempt += 1) {
+      const iin = syntheticIin();
+      if (participants.some((known) => known.iin === iin)) continue;
+      const taken = await prisma.student.findUnique({
+        where: { iinHash: crypto.hash('iin', iin) },
+        select: { id: true },
+      });
+      if (taken === null) {
+        const participant = { iin, phone: syntheticPhone() };
+        participants.push(participant);
+        return participant;
+      }
+    }
+    throw new Error(`No free synthetic IIN after ${MAX_IIN_ATTEMPTS} attempts`);
   }
 
   function patch(cookie: string | null, id: string, body: object): request.Test {
@@ -367,7 +394,7 @@ describe('Organization edits its own award (e2e)', () => {
   it('shows the edited award to the student in GET /me/awards', async () => {
     const org = await staffSession('organization');
     const event = await createEvent(org.cookie);
-    const participant = newParticipant();
+    const participant = await newParticipant();
     const titled = await createAward(org.cookie, event.id, participant);
     const numbered = await createAward(org.cookie, event.id, participant);
 

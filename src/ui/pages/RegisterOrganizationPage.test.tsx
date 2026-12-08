@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/http';
@@ -266,7 +266,7 @@ describe('RegisterOrganizationPage', () => {
 
   it('switches the page to Kazakh', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'ҚАЗ' }));
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'ҚАЗ' }));
 
     expect(
       screen.getByRole('heading', { level: 1, name: kk.pages.registerOrganization }),

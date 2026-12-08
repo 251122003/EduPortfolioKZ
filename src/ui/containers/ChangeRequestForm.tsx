@@ -5,7 +5,9 @@ import { errorText, getT, useT } from '../../i18n';
 import { useChangeRequestsStore } from '../../stores/changeRequestsStore';
 import type { ChangeRequestTypeName, CreateChangeRequestRequest, OrganizationAward } from '../../types/api';
 import { checkIin, type IinCheck, normalizeIin } from '../../validation/iin';
+import { isCompletePhone, toApiPhone } from '../../validation/phone';
 import { FormAlert, FormField, SelectField, TextAreaField } from '../components/FormField';
+import { PhoneField } from '../components/PhoneField';
 import type { GoneCode } from './EditAwardForm';
 
 interface RequestValues {
@@ -64,8 +66,7 @@ function validate(values: RequestValues): FieldErrors {
   const fullName = values.fullName.trim();
   if (fullName === '') errors.fullName = t.form.required;
   else if (fullName.length > MAX_FULL_NAME) errors.fullName = t.organization.tooLong(MAX_FULL_NAME);
-  const phoneDigits = values.phone.replace(/\D/g, '').length;
-  if (phoneDigits !== 10 && phoneDigits !== 11) errors.phone = t.organization.phoneInvalid;
+  if (!isCompletePhone(values.phone)) errors.phone = t.organization.phoneInvalid;
   return errors;
 }
 
@@ -87,7 +88,7 @@ function requestBody(awardId: string, values: RequestValues): CreateChangeReques
     payload: {
       iin: normalizeIin(values.iin),
       fullName: values.fullName.trim(),
-      phone: values.phone.trim(),
+      phone: toApiPhone(values.phone),
     },
   };
 }
@@ -228,17 +229,14 @@ export function ChangeRequestForm({ award, onDone, onCancel, onGone }: ChangeReq
             maxLength={MAX_FULL_NAME}
             required
           />
-          <FormField
+          <PhoneField
             id={fieldId('phone')}
             label={t.organization.changeRequests.phone}
             hint={t.organization.issuePhoneHint}
             error={fieldErrors.phone}
             value={values.phone}
-            onChange={setText('phone')}
-            type="tel"
-            inputMode="tel"
+            onChange={(phone) => setValues((current) => ({ ...current, phone }))}
             autoComplete="off"
-            maxLength={20}
             required
           />
         </>

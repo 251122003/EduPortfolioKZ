@@ -152,7 +152,7 @@ describe('RegisterPage', () => {
     expect(authApi.registerStudent).toHaveBeenCalledWith({
       iin: '080101500125',
       fullName: 'Иванов Иван Иванович',
-      phone: '+7 701 234 56 78',
+      phone: '+77012345678',
       password: 'secret123',
       locale: 'ru',
       consent: true,
@@ -172,6 +172,73 @@ describe('RegisterPage', () => {
         expect.objectContaining({ fullName: 'Иванов Иван' }),
       ),
     );
+  });
+
+  it.each(['87011234567', '+77011234567', '7011234567'])(
+    'shows the phone %s as +7 701 123 45 67 and sends +77011234567',
+    async (phone) => {
+      vi.mocked(authApi.registerStudent).mockResolvedValue({ otpId: 'otp-1' });
+      renderAt('/register');
+      fillValidForm();
+      type('Телефон', phone);
+      expect(screen.getByLabelText('Телефон')).toHaveValue('+7 701 123 45 67');
+      fireEvent.click(submitButton());
+
+      await waitFor(() =>
+        expect(authApi.registerStudent).toHaveBeenCalledWith(expect.objectContaining({ phone: '+77011234567' })),
+      );
+    },
+  );
+
+  it('formats a phone while digits are deleted and does not send an incomplete one', () => {
+    renderAt('/register');
+    fillValidForm();
+    type('Телефон', '87011234567');
+    type('Телефон', '+7 701 123 45 6');
+    expect(screen.getByLabelText('Телефон')).toHaveValue('+7 701 123 45 6');
+    fireEvent.click(submitButton());
+
+    const phone = screen.getByLabelText('Телефон');
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    expect(phone).toHaveAccessibleDescription(/Нужен номер Казахстана/);
+    expect(phone).toHaveFocus();
+    expect(authApi.registerStudent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an extra digit', '+7 701 123 45 679', '+7 701 123 45 67 9'],
+    ['another country code', '+998 90 123 45 67', '+998901234567'],
+  ])('shows %s as entered, with an error, and does not send it', (_case, entered, shown) => {
+    renderAt('/register');
+    fillValidForm();
+    type('Телефон', entered);
+    expect(screen.getByLabelText('Телефон')).toHaveValue(shown);
+    fireEvent.click(submitButton());
+
+    const phone = screen.getByLabelText('Телефон');
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    expect(phone).toHaveAccessibleDescription(/Нужен номер Казахстана: \+7 и 10 цифр/);
+    expect(phone).toHaveFocus();
+    expect(authApi.registerStudent).not.toHaveBeenCalled();
+  });
+
+  it('links to /privacy next to the consent in a new tab without ticking it or losing the data', () => {
+    const router = renderAt('/register');
+    type('ИИН', '080101500125');
+    type('Фамилия', 'Иванов');
+    type('Телефон', '87011234567');
+
+    const link = screen.getByRole('link', { name: 'Как мы используем данные (откроется в новой вкладке)' });
+    expect(link).toHaveAttribute('href', '/privacy');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    fireEvent.click(link);
+
+    expect(screen.getByRole('checkbox', { name: /согласен/ })).not.toBeChecked();
+    expect(router.state.location.pathname).toBe('/register');
+    expect(screen.getByLabelText('ИИН')).toHaveValue('080101500125');
+    expect(screen.getByLabelText('Фамилия')).toHaveValue('Иванов');
+    expect(screen.getByLabelText('Телефон')).toHaveValue('+7 701 123 45 67');
   });
 
   it.each([
@@ -326,7 +393,7 @@ describe('RegisterPage guardian block (FR-11, UC-1 A6)', () => {
     expect(authApi.registerStudent).toHaveBeenCalledWith({
       iin: MINOR_IIN,
       fullName: 'Иванов Иван Иванович',
-      phone: '+7 701 234 56 78',
+      phone: '+77012345678',
       password: 'secret123',
       locale: 'ru',
       consent: true,

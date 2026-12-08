@@ -7,12 +7,16 @@ export const ru = {
   nav: {
     home: 'Главная',
     verify: 'Проверить диплом',
-    profile: 'Мой профиль',
     login: 'Войти',
     logout: 'Выйти',
     mainLabel: 'Основная навигация',
     language: 'Язык интерфейса',
-    admin: 'Панель администратора',
+    // Link to the user's own area: the path comes from homePathFor (src/routing/loginTarget.ts).
+    cabinet: {
+      student: 'Мой профиль',
+      organization: 'Кабинет организации',
+      admin: 'Админ-панель',
+    },
   },
   // Language names are the same in both dictionaries: each is written in its own language.
   languages: {

@@ -25,8 +25,7 @@ export function HeaderContainer(): ReactElement {
   return (
     <Header
       isLoggedIn={isLoggedIn}
-      showProfile={user?.role === 'student'}
-      showAdmin={user?.role === 'admin'}
+      role={user?.role ?? null}
       busy={loading}
       error={isLoggedIn ? error : null}
       onLogout={handleLogout}

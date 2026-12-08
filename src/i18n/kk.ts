@@ -9,12 +9,15 @@ export const kk: Messages = {
   nav: {
     home: 'Басты бет',
     verify: 'Дипломды тексеру',
-    profile: 'Менің профилім',
     login: 'Кіру',
     logout: 'Шығу',
     mainLabel: 'Негізгі навигация',
     language: 'Интерфейс тілі',
-    admin: 'Әкімші панелі',
+    cabinet: {
+      student: 'Менің профилім',
+      organization: 'Ұйым кабинеті',
+      admin: 'Әкімші панелі',
+    },
   },
   languages: {
     kk: 'ҚАЗ',

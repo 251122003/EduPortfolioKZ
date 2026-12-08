@@ -6,7 +6,10 @@ import { ApiError } from '../../api/http';
 import * as organizationsApi from '../../api/organizations';
 import { routes } from '../../router';
 import { useSessionStore } from '../../stores/sessionStore';
+import { adminUser } from '../../test/admin';
 import { makeAnnouncement } from '../../test/announcements';
+import { makeOrgUser } from '../../test/organization';
+import type { MeResponse } from '../../types/api';
 
 // No network in tests: the API client is replaced with stubs.
 vi.mock('../../api/auth', () => ({
@@ -123,7 +126,58 @@ describe('HomePage', () => {
 
     expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Войти' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Мой профиль' })).toHaveAttribute('href', '/me');
+    const nav = screen.getByRole('navigation', { name: 'Основная навигация' });
+    expect(within(nav).getByRole('link', { name: 'Мой профиль' })).toHaveAttribute('href', '/me');
+  });
+
+  const student: MeResponse = {
+    userId: 'u1',
+    role: 'student',
+    locale: 'ru',
+    studentId: 's1',
+    organization: null,
+    fullName: null,
+  };
+
+  /** The hero buttons only, without the header and footer. */
+  function hero(): HTMLElement {
+    return screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+  }
+
+  it('shows the guest buttons and no link to an own area for a guest', () => {
+    renderAt('/');
+
+    const view = within(hero());
+    expect(view.getByRole('link', { name: 'Зарегистрироваться' })).toHaveAttribute('href', '/register');
+    expect(view.getByRole('link', { name: 'Зарегистрировать организацию' })).toBeInTheDocument();
+    expect(view.getByRole('link', { name: 'Проверить диплом' })).toBeInTheDocument();
+    for (const name of ['Мой профиль', 'Кабинет организации', 'Админ-панель']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it.each([
+    ['student', student, 'Мой профиль', '/me'],
+    ['organization', makeOrgUser(), 'Кабинет организации', '/org'],
+    ['admin', adminUser, 'Админ-панель', '/admin'],
+  ])('shows one button to the own area instead of the registration buttons for a %s', (_role, user, name, path) => {
+    useSessionStore.setState({ user });
+    renderAt('/');
+
+    const view = within(hero());
+    expect(view.getByRole('link', { name })).toHaveAttribute('href', path);
+    expect(view.getByRole('link', { name: 'Проверить диплом' })).toHaveAttribute('href', '#how-it-works');
+    expect(view.getAllByRole('link')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: 'Зарегистрироваться' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Зарегистрировать организацию' })).not.toBeInTheDocument();
+  });
+
+  it('shows the guest buttons without an error while the session is loading', () => {
+    useSessionStore.setState({ user: null, checked: false, loading: true, error: null });
+    renderAt('/');
+
+    expect(within(hero()).getByRole('link', { name: 'Зарегистрироваться' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows the 404 page for an unknown path', () => {

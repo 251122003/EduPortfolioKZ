@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { homePathFor } from '../../routing/loginTarget';
+import { useSessionStore } from '../../stores/sessionStore';
 import { FactOfWeek } from '../containers/FactOfWeek';
 import { FaqSection } from '../components/FaqSection';
 import { HeroIllustration } from '../components/HeroIllustration';
@@ -9,6 +11,8 @@ import { VerifiedOrganizationsContainer } from '../containers/VerifiedOrganizati
 
 export function HomePage(): ReactElement {
   const t = useT();
+  // null for a guest and while the session is still loading: the guest buttons are shown then.
+  const role = useSessionStore((state) => state.user?.role ?? null);
   return (
     <div className="space-y-16">
       <section className="grid items-center gap-10 py-6 lg:grid-cols-2">
@@ -16,24 +20,35 @@ export function HomePage(): ReactElement {
           <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-ink sm:text-5xl">{t.home.title}</h1>
           <p className="max-w-2xl text-lg text-ink/70">{t.home.subtitle}</p>
           <div className="flex flex-wrap gap-3">
-            <Link
-              to="/register"
-              className="rounded-lg bg-primary px-6 py-3 font-medium text-white hover:bg-primary-dark"
-            >
-              {t.home.register}
-            </Link>
+            {role !== null ? (
+              <Link
+                to={homePathFor(role)}
+                className="rounded-lg bg-primary px-6 py-3 font-medium text-white hover:bg-primary-dark"
+              >
+                {t.nav.cabinet[role]}
+              </Link>
+            ) : (
+              <Link
+                to="/register"
+                className="rounded-lg bg-primary px-6 py-3 font-medium text-white hover:bg-primary-dark"
+              >
+                {t.home.register}
+              </Link>
+            )}
             <a
               href="#how-it-works"
               className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
             >
               {t.home.verify}
             </a>
-            <Link
-              to="/register/organization"
-              className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
-            >
-              {t.home.registerOrganization}
-            </Link>
+            {role === null && (
+              <Link
+                to="/register/organization"
+                className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
+              >
+                {t.home.registerOrganization}
+              </Link>
+            )}
           </div>
         </div>
         <HeroIllustration />

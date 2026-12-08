@@ -13,6 +13,7 @@ vi.mock('../../api/facts', () => ({
   getAdminFacts: vi.fn(),
   createFact: vi.fn(),
   updateFact: vi.fn(),
+  deleteFact: vi.fn(),
 }));
 
 const active = makeAdminFact({ id: 'f1', textRu: 'Первый факт' });
@@ -61,8 +62,13 @@ describe('AdminFactsContainer', () => {
     const first = await waitFor(() => card('Первый факт'));
     expect(within(first).getByText('Показывается')).toBeInTheDocument();
     expect(within(first).getByText('История')).toBeInTheDocument();
-    expect(within(first).getByRole('link', { name: 'Britannica Kids' })).toHaveAttribute('rel', 'noopener noreferrer');
     expect(within(first).getByRole('button', { name: 'Выключить' })).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: 'Изменить' })).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: 'Удалить' })).toBeInTheDocument();
+    // Compact: the KK text and the source appear only in the details.
+    expect(within(first).queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.click(within(first).getByRole('button', { name: 'Подробнее' }));
+    expect(within(first).getByRole('link', { name: 'Britannica Kids' })).toHaveAttribute('rel', 'noopener noreferrer');
     const second = card('Второй факт');
     expect(within(second).getByText('Выключен')).toBeInTheDocument();
     expect(within(second).getByText('Книги')).toBeInTheDocument();
@@ -180,6 +186,7 @@ describe('AdminFactsContainer', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Сохранить' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Факт сохранён');
     expect(factsApi.updateFact).toHaveBeenLastCalledWith('f1', expect.objectContaining({ sourceName: 'UNESCO' }));
+    fireEvent.click(within(card('Первый факт')).getByRole('button', { name: 'Подробнее' }));
     expect(within(card('Первый факт')).getByRole('link', { name: 'UNESCO' })).toBeInTheDocument();
   });
 
@@ -188,6 +195,90 @@ describe('AdminFactsContainer', () => {
     vi.mocked(factsApi.updateFact).mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'gone'));
     vi.mocked(factsApi.getAdminFacts).mockResolvedValue({ facts: [inactive] });
     fireEvent.click(within(card('Первый факт')).getByRole('button', { name: 'Выключить' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Факт не найден. Список обновлён');
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Первый факт' })).not.toBeInTheDocument());
+  });
+
+  it('cuts a long RU text to 80 characters and shows the full RU, KK and source in the details', async () => {
+    const longText = 'А'.repeat(79) + 'Б' + 'хвост текста';
+    await openList([makeAdminFact({ id: 'long', textRu: longText, textKk: 'Ұзын дерек' })]);
+    const row = screen.getByRole('article');
+    expect(row).toHaveAccessibleName('А'.repeat(79) + 'Б…');
+    expect(within(row).queryByText(longText, { exact: false })).not.toBeInTheDocument();
+    expect(within(row).queryByText('Ұзын дерек', { exact: false })).not.toBeInTheDocument();
+
+    const details = within(row).getByRole('button', { name: 'Подробнее' });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(details);
+    expect(within(row).getByRole('button', { name: 'Свернуть' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(row).getByText(longText)).toBeInTheDocument();
+    expect(within(row).getByText('Ұзын дерек')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Britannica Kids' })).toBeInTheDocument();
+  });
+
+  it('opens and closes the details on a row click, but not on a button click', async () => {
+    await openList();
+    const row = card('Первый факт');
+    fireEvent.click(within(row).getByText('Первый факт'));
+    expect(within(row).getByRole('link', { name: 'Britannica Kids' })).toBeInTheDocument();
+    fireEvent.click(within(row).getByText('История'));
+    expect(within(row).queryByRole('link')).not.toBeInTheDocument();
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Удалить' }));
+    expect(within(row).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('asks in the row before deleting, and cancels without a request', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    await openList();
+    const row = card('Первый факт');
+    fireEvent.click(within(row).getByRole('button', { name: 'Удалить' }));
+
+    const group = within(row).getByRole('group', { name: 'Удалить?' });
+    expect(within(group).getByRole('button', { name: 'Да' })).toBeInTheDocument();
+    const cancel = within(group).getByRole('button', { name: 'Отмена' });
+    expect(cancel).toHaveFocus();
+    expect(within(row).queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument();
+
+    fireEvent.click(cancel);
+    expect(within(row).queryByRole('group')).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Удалить' })).toBeInTheDocument();
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Удалить' }));
+    fireEvent.keyDown(within(row).getByRole('button', { name: 'Отмена' }), { key: 'Escape' });
+    expect(within(row).queryByRole('group')).not.toBeInTheDocument();
+
+    expect(factsApi.deleteFact).not.toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  it('deletes a fact once even on a double click and removes the row', async () => {
+    await openList();
+    let resolve: () => void = () => undefined;
+    vi.mocked(factsApi.deleteFact).mockReturnValue(new Promise<void>((r) => (resolve = r)));
+
+    fireEvent.click(within(card('Первый факт')).getByRole('button', { name: 'Удалить' }));
+    const yes = within(card('Первый факт')).getByRole('button', { name: 'Да' });
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    expect(factsApi.deleteFact).toHaveBeenCalledTimes(1);
+    expect(factsApi.deleteFact).toHaveBeenCalledWith('f1');
+    expect(within(card('Первый факт')).getByRole('button', { name: 'Выполняется…' })).toBeDisabled();
+    expect(within(card('Второй факт')).getByRole('button', { name: 'Удалить' })).toBeDisabled();
+
+    resolve();
+    expect(await screen.findByRole('status')).toHaveTextContent('Факт удалён');
+    expect(screen.queryByRole('article', { name: 'Первый факт' })).not.toBeInTheDocument();
+    expect(card('Второй факт')).toBeInTheDocument();
+  });
+
+  it('reloads the list when the fact to delete is already gone', async () => {
+    await openList();
+    vi.mocked(factsApi.deleteFact).mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'gone'));
+    vi.mocked(factsApi.getAdminFacts).mockResolvedValue({ facts: [inactive] });
+    fireEvent.click(within(card('Первый факт')).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(within(card('Первый факт')).getByRole('button', { name: 'Да' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Факт не найден. Список обновлён');
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Первый факт' })).not.toBeInTheDocument());
   });

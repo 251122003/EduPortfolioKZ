@@ -43,4 +43,29 @@ describe('FactsService', () => {
       theme: 'science',
     });
   });
+
+  describe('listAll', () => {
+    it('returns an empty list with index 0 when there is no active fact', async () => {
+      repository.findActive.mockResolvedValue([]);
+      await expect(service.listAll()).resolves.toEqual({ facts: [], currentIndex: 0 });
+    });
+
+    it('returns the facts in rotation order without id or dates, and the week index', async () => {
+      repository.findActive.mockResolvedValue([
+        fact('c', '2026-01-02T00:00:00Z'),
+        fact('a', '2026-01-01T00:00:00Z'),
+        fact('b', '2026-01-02T00:00:00Z'),
+      ]);
+      const result = await service.listAll();
+      expect(result.facts.map((item) => item.textRu)).toEqual(['ru a', 'ru b', 'ru c']);
+      for (const item of result.facts) {
+        expect(Object.keys(item).sort()).toEqual(
+          ['sourceName', 'sourceUrl', 'textKk', 'textRu', 'theme'],
+        );
+      }
+      // 50 % 3 = 2, the same fact getCurrent gives
+      expect(result.currentIndex).toBe(2);
+      expect(result.facts[result.currentIndex]).toEqual(await service.getCurrent());
+    });
+  });
 });

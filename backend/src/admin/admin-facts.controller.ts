@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -57,5 +58,15 @@ export class AdminFactsController {
     @Body(new ZodValidationPipe(updateFactSchema)) body: UpdateFactInput,
   ): Promise<AdminFact> {
     return this.facts.updateFact(user.userId, params.id, body);
+  }
+
+  /** 204 on success; 404 NOT_FOUND for an unknown id. */
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(
+    @CurrentUser() user: SessionUser,
+    @Param(new ZodValidationPipe(factIdParamsSchema)) params: FactIdParams,
+  ): Promise<void> {
+    return this.facts.deleteFact(user.userId, params.id);
   }
 }

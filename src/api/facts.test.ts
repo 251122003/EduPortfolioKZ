@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeAdminFact, makePublicFact } from '../test/facts';
-import { createFact, getAdminFacts, getCurrentFact, updateFact } from './facts';
+import { createFact, deleteFact, getAdminFacts, getCurrentFact, getFacts, updateFact } from './facts';
 
 describe('facts API', () => {
   afterEach(() => {
@@ -19,6 +19,23 @@ describe('facts API', () => {
   it('getCurrentFact resolves undefined on 204', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     await expect(getCurrentFact()).resolves.toBeUndefined();
+  });
+
+  it('getFacts reads /api/facts with the list and the current index', async () => {
+    const body = { facts: [makePublicFact()], currentIndex: 0 };
+    const fetchFn = vi.fn().mockResolvedValue(Response.json(body));
+    vi.stubGlobal('fetch', fetchFn);
+
+    await expect(getFacts()).resolves.toEqual(body);
+    expect(fetchFn).toHaveBeenCalledWith('/api/facts', expect.any(Object));
+  });
+
+  it('deleteFact sends DELETE with the id encoded and resolves on 204', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchFn);
+
+    await expect(deleteFact('a/b')).resolves.toBeUndefined();
+    expect(fetchFn).toHaveBeenCalledWith('/api/admin/facts/a%2Fb', expect.objectContaining({ method: 'DELETE' }));
   });
 
   it('getAdminFacts reads /api/admin/facts', async () => {

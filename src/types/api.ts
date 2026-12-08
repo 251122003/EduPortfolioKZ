@@ -48,6 +48,7 @@ export type {
   CreateFactRequest,
   FactThemeName,
   PublicFact,
+  PublicFactsResponse,
   UpdateFactRequest,
 } from '../../backend/src/facts/facts.types';
 export type {

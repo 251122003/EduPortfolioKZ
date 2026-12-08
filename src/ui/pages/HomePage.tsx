@@ -1,37 +1,41 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
+import { FaqSection } from '../components/FaqSection';
+import { HeroIllustration } from '../components/HeroIllustration';
 import { UpcomingEventsContainer } from '../containers/UpcomingEventsContainer';
+import { VerifiedOrganizationsContainer } from '../containers/VerifiedOrganizationsContainer';
 
 export function HomePage(): ReactElement {
   const t = useT();
   return (
     <div className="space-y-16">
-      <section className="space-y-6 py-6">
-        <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-ink sm:text-5xl">
-          {t.home.title}
-        </h1>
-        <p className="max-w-2xl text-lg text-ink/70">{t.home.subtitle}</p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            to="/register"
-            className="rounded-lg bg-primary px-6 py-3 font-medium text-white hover:bg-primary-dark"
-          >
-            {t.home.register}
-          </Link>
-          <a
-            href="#how-it-works"
-            className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
-          >
-            {t.home.verify}
-          </a>
-          <Link
-            to="/register/organization"
-            className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
-          >
-            {t.home.registerOrganization}
-          </Link>
+      <section className="grid items-center gap-10 py-6 lg:grid-cols-2">
+        <div className="min-w-0 space-y-6">
+          <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-ink sm:text-5xl">{t.home.title}</h1>
+          <p className="max-w-2xl text-lg text-ink/70">{t.home.subtitle}</p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/register"
+              className="rounded-lg bg-primary px-6 py-3 font-medium text-white hover:bg-primary-dark"
+            >
+              {t.home.register}
+            </Link>
+            <a
+              href="#how-it-works"
+              className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
+            >
+              {t.home.verify}
+            </a>
+            <Link
+              to="/register/organization"
+              className="rounded-lg border border-primary px-6 py-3 font-medium text-primary hover:bg-primary/5"
+            >
+              {t.home.registerOrganization}
+            </Link>
+          </div>
         </div>
+        <HeroIllustration />
       </section>
 
       <UpcomingEventsContainer />
@@ -60,12 +64,20 @@ export function HomePage(): ReactElement {
               <span className="mb-3 flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
                 {index + 1}
               </span>
+              {/* Place for the step icon (lucide-react later); empty and without spacing for now. */}
+              <span aria-hidden="true" className="step-icon" />
               <h3 className="mb-2 font-semibold text-ink">{step.title}</h3>
               <p className="text-sm text-ink/70">{step.text}</p>
             </li>
           ))}
         </ol>
       </section>
+
+      <VerifiedOrganizationsContainer />
+
+      {/* BE-34: <FactOfWeek /> in block "Знаете ли вы?" */}
+
+      <FaqSection />
     </div>
   );
 }
